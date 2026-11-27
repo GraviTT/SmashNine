@@ -629,7 +629,8 @@ func _test_skill_list() -> bool:
 			LANGUAGE.set_locale(locale)
 			await _tap(KEY_TAB)
 			_check(session.panel == "skills" and paused and session.skills_panel.visible, "Tab should open the skill list and pause the game (%s)" % id)
-			var kit: Array = MENU.KITS[id]
+			# The same list the panel draws (a fighter without descriptions yet gets "—" rows).
+			var kit: Array = MENU.kit_for(id)
 			# Every label of the list at any depth (a key drawn on its plate is a label inside the
 			# plate), and the counts have to hold: a new layout must not drop rows from these checks
 			# unseen (2026-11-27, keys put on plates had left 54 rows out without a failure).
