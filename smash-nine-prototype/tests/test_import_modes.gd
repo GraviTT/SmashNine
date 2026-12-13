@@ -9,8 +9,9 @@ extends SceneTree
 ## the web export carries them: the select screen, the story screens and the results draw them,
 ## and the web build, which had left them out since before the game used them, showed an
 ## enlarged face in their place (UI audit 2026-11-25, reports/ui-audit-2026-11-25/). The export
-## may still leave out an illustration no screen draws (Brave Luna's: the build sits at its budget).
-## Files the web export leaves out (generation sources, contact sheets) are skipped.
+## may still leave out an illustration no screen draws (Brave Luna's). D59 raises the web
+## budget to 64 MiB without changing the D52 and D55 import rules.
+## Skip generation sources and contact sheets. Check the other imports even if Web omits them.
 
 const ART := "res://assets/art"
 const EXPORT_PRESETS := "res://export_presets.cfg"
@@ -62,7 +63,7 @@ func _check(path: String) -> void:
 			mains += 1
 			var limit: int = config.get_value("params", "process/size_limit", 0)
 			if limit != MAIN_ILLUSTRATION_LIMIT:
-				_fail("%s is a main illustration: import it at half size (process/size_limit=%d), not %d. At full size nine of them take the web build past its 45 MiB budget" % [path, MAIN_ILLUSTRATION_LIMIT, limit])
+				_fail("%s is a main illustration: D55 requires half size (process/size_limit=%d), got %d" % [path, MAIN_ILLUSTRATION_LIMIT, limit])
 	elif mode != 0:
 		_fail("%s is pixel art: import it as Lossless (compress/mode=0), not mode %d. If it is a painted illustration, add it to _is_illustration and D52" % [path, mode])
 
