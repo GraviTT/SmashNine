@@ -142,8 +142,9 @@ const OPTIONAL_MOTION_ROWS := [["jump", 3, 10.0, false], ["fall", 2, 8.0, true],
 const WIDE_MOTION_ROWS := ["victory", "defeat"]
 ## Air jumps a character can ever hold (base + Sky Step cards).
 const MAX_AIR_JUMPS := 3
-## Hits inside an ultimate window freeze both fighters this much longer.
+## The first hit on each fighter gets the long freeze. Rapid repeats use normal hitstop (D60).
 const ULTIMATE_HITSTOP_SCALE := 2.2
+const ULTIMATE_REPEAT_TIME := 0.3
 const HIT_SPARK_ART := "res://assets/art/effects/hit_spark.png"
 const CHARACTER_HIT_SPARK_ART := "res://assets/art/effects/hit/%s_hit.png"
 const STATUS_ICON_ART := "res://assets/art/ui/status/%s.png"
@@ -156,7 +157,16 @@ var role := "Bruiser"
 var ultimate_name := "Ultimate"
 ## Seconds after a cast that count as the ultimate (data "ultimate_window"; Luna: her Brave form).
 var ultimate_window := 2.0
-var ultimate_window_timer := 0.0
+var ultimate_window_timer := 0.0:
+	set(value):
+		# A delayed follow-up can reopen a closed window (Rio's flurry).
+		if ultimate_window_timer > 0.0 and value <= 0.0:
+			_clear_ultimate_hits()
+		ultimate_window_timer = value
+## Per caster, keyed by target instance ID. Neither fighter retains the other for hitstop.
+var _ultimate_hit_times: Dictionary[int, float] = {}
+var _ultimate_hit_clock := 0.0
+var _rapid_hit_frame := -1
 var ultimate_armor_timer := 0.0
 ## Set by a character when a follow-up press really starts a new stage of its ultimate (Nova's
 ## orbit or launch, Luna's heart laser); only those presses renew the armor, not mashing the key.
@@ -489,6 +499,9 @@ func apply_upgrade(card: Dictionary) -> void:
 func _physics_process(delta: float) -> void:
 	if is_defeated or not is_realm_active:
 		return
+	# The gap between hits includes the freeze itself, at the current game speed.
+	if ultimate_window_timer > 0.0:
+		_ultimate_hit_clock += delta
 	if hitstop_timer > 0.0:
 		hitstop_timer = maxf(hitstop_timer - delta, 0.0)
 		return
@@ -971,6 +984,7 @@ func ultimate() -> void:
 	if not _can_start_attack() or not is_ultimate_ready():
 		return
 	ultimate_cooldown_timer = ultimate_cooldown()
+	_clear_ultimate_hits() # Practice can refill the cooldown before the window closes.
 	ultimate_window_timer = ultimate_window
 	ultimate_armor_timer = ULTIMATE_ARMOR_TIME
 	AUDIO.ultimate_started(self)
@@ -1587,6 +1601,7 @@ func apply_hit(attacker: Node, damage: float, base_knockback: float, direction: 
 	hp = maxf(hp - final_damage, 0.0)
 	_credit_damage(attacker, final_damage)
 	damaged.emit(self, final_damage, attacker if is_instance_valid(attacker) else null, "hit")
+	var hitstop_scale := _hitstop_scale_from(attacker)
 	if _finish_absorbed_hit(absorption, attacker, base_knockback, direction, final_damage):
 		return true
 	var danger := 1.0 + (1.0 - hp / max_hp) * LOW_HP_KNOCKBACK_BONUS
@@ -1612,7 +1627,7 @@ func apply_hit(attacker: Node, damage: float, base_knockback: float, direction: 
 		_play_guard_block_effect()
 	else:
 		_play_launch_hit_sprite(final_knockback, hitstun_timer)
-	hitstop_timer = VICTIM_HITSTOP * _hitstop_scale_from(attacker)
+	hitstop_timer = VICTIM_HITSTOP * hitstop_scale
 	attack_buffer_timer = 0.0
 	jump_buffer_timer = 0.0
 	movement_freeze_timer = 0.0
@@ -1628,11 +1643,27 @@ func apply_hit(attacker: Node, damage: float, base_knockback: float, direction: 
 		_defeat(_get_valid_last_attacker())
 	return true
 
-## The absorbed part of a hit: damage is already applied; no knockback, hitstun or cancel.
+## Count each landed hit once, including an absorbed hit (which keeps its own victim freeze).
 func _hitstop_scale_from(attacker: Node) -> float:
-	if is_instance_valid(attacker) and float(attacker.get("ultimate_window_timer") if attacker.get("ultimate_window_timer") != null else 0.0) > 0.0:
-		return ULTIMATE_HITSTOP_SCALE
-	return 1.0
+	if not is_instance_valid(attacker) or not attacker.has_method("_register_ultimate_hit"):
+		return 1.0
+	return attacker._register_ultimate_hit(get_instance_id())
+
+func _clear_ultimate_hits() -> void:
+	_ultimate_hit_times.clear()
+	_ultimate_hit_clock = 0.0
+	_rapid_hit_frame = -1
+
+func _register_ultimate_hit(target_id: int) -> float:
+	if ultimate_window_timer <= 0.0:
+		return 1.0
+	var gap: float = _ultimate_hit_clock - _ultimate_hit_times.get(target_id, -INF)
+	_ultimate_hit_times[target_id] = _ultimate_hit_clock
+	# Include exactly 0.3 s despite rounding when adding physics deltas.
+	var rapid := gap <= ULTIMATE_REPEAT_TIME + 0.000001
+	# on_attack_landed follows the hit synchronously and has no target parameter.
+	_rapid_hit_frame = Engine.get_physics_frames() if rapid else -1
+	return 1.0 if rapid else ULTIMATE_HITSTOP_SCALE
 
 ## The share of a hit that lands without knockback, hitstun or cancel, or -1 for a normal hit:
 ## the character's own absorption (Rio's rune shield), else the ultimate's super armor (full
@@ -1693,6 +1724,7 @@ func apply_forced_launch_hit(attacker: Node, damage: float, launch_velocity: Vec
 	hp = maxf(hp - final_damage, 0.0)
 	_credit_damage(attacker, final_damage)
 	damaged.emit(self, final_damage, attacker if is_instance_valid(attacker) else null, "hit")
+	var hitstop_scale := _hitstop_scale_from(attacker)
 	if _finish_absorbed_hit(absorption, attacker, launch_velocity.length(), direction, final_damage):
 		return true
 	var hit_direction := direction.normalized()
@@ -1716,7 +1748,7 @@ func apply_forced_launch_hit(attacker: Node, damage: float, launch_velocity: Vec
 		_play_guard_block_effect()
 	else:
 		_play_launch_hit_sprite(launch_velocity.length(), hitstun_timer)
-	hitstop_timer = VICTIM_HITSTOP * _hitstop_scale_from(attacker)
+	hitstop_timer = VICTIM_HITSTOP * hitstop_scale
 	attack_buffer_timer = 0.0
 	jump_buffer_timer = 0.0
 	movement_freeze_timer = 0.0
@@ -2524,7 +2556,9 @@ func _apply_player_soft_collision(delta: float) -> void:
 func on_attack_landed(hit_position: Vector2, damage: float, base_knockback: float) -> void:
 	hitstop_timer = ATTACKER_HITSTOP
 	if ultimate_window_timer > 0.0:
-		hitstop_timer = ATTACKER_HITSTOP * ULTIMATE_HITSTOP_SCALE
+		if _rapid_hit_frame != Engine.get_physics_frames():
+			hitstop_timer *= ULTIMATE_HITSTOP_SCALE
+		_rapid_hit_frame = -1
 		ultimate_hit.emit(self, hit_position)
 	_spawn_hit_effect(hit_position, damage, base_knockback)
 	_spawn_hit_slash(hit_position, base_knockback)
