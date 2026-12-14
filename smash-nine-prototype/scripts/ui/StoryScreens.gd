@@ -48,7 +48,6 @@ func show_story_select(ids: Array[String] = []) -> void:
 	super.show_select(ids if not ids.is_empty() else REGISTRY.get_story_character_ids(), 2)
 	screen = "story_select"
 	content.get_child(0).text = tr("CHOOSE YOUR HERO")
-	content.get_child(1).text = tr("A journey through nine realms.")
 	# The select screen of the menu round's pick (B); each hero's progress on its tile's lower edge.
 	for index in portrait_buttons.size():
 		var id := select_ids[index]
@@ -92,6 +91,24 @@ func _refresh_story_selection() -> void:
 			difficulty = str(run.difficulty)
 	continue_button.disabled = run.is_empty()
 	difficulty_button.text = tr("Difficulty") + "\n" + tr("Easy" if difficulty == "easy" else "Normal")
+	# The fighter name fills the right side here. Reuse the heading's subtitle.
+	var subtitle := content.get_child(1) as Label
+	subtitle.size.x = 500.0
+	subtitle.text = tr("A journey through nine realms.") if PROGRESS.last_save_error == OK else _save_warning_text()
+	subtitle.add_theme_color_override("font_color", DIM if PROGRESS.last_save_error == OK else GOLD)
+
+func _save_warning_text() -> String:
+	return tr("Progress could not be saved. Changes will be lost on exit.")
+
+## The map, results and stage 9 ending all have room below the controls.
+func _show_save_warning(error: Error) -> void:
+	if error == OK:
+		return
+	var warning := _label(_save_warning_text(), Rect2(280, 646, 720, 46), 19, Color("ffdfae"))
+	warning.name = "SaveWarning"
+	warning.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	warning.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	warning.add_theme_stylebox_override("normal", _box(Color("471929"), Color("fb906e"), 1, 5))
 
 func refresh_body(next_body: String) -> void:
 	if screen == "story_select":
@@ -159,6 +176,7 @@ func show_story_map(selected_stage := 1) -> void:
 	stage_buttons[initial_stage - 1].grab_focus()
 	map_stage = initial_stage
 	_refresh_map_detail()
+	_show_save_warning(PROGRESS.last_save_error)
 
 func _refresh_map_detail() -> void:
 	if not is_instance_valid(map_title):
@@ -310,6 +328,7 @@ func show_story_result(result: Dictionary) -> void:
 	_focus_cap(_button("Story map", Rect2(774, 560, 226, 52), "story_map", "", "slant", 20))
 	_focus_cap(_button("Title", Rect2(1012, 560, 228, 52), "story_title", "", "slant", 20))
 	_finish("R: retry    Enter / J: confirm    Esc: story map", HINTS_TOP, HORIZONTAL_ALIGNMENT_RIGHT)
+	_show_save_warning(result.get("save_error", PROGRESS.last_save_error))
 
 func show_story_ending() -> void:
 	AUDIO.story_ending(self)
@@ -333,6 +352,7 @@ func show_story_ending() -> void:
 	_focus_cap(_button("Story map", Rect2(504, 560, 300, 52), "story_map", "", "primary", 21), true)
 	_focus_cap(_button("Title", Rect2(820, 560, 300, 52), "story_title", "", "slant", 20))
 	_finish("Enter / J: confirm    Esc: story map", HINTS_TOP, HORIZONTAL_ALIGNMENT_RIGHT)
+	_show_save_warning(PROGRESS.last_save_error)
 
 func _activate(action: String, value: String) -> void:
 	if screen == "story_select" and action in ["start", "title"]:

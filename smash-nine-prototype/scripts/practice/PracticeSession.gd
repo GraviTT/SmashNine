@@ -329,7 +329,7 @@ func take_card(index: int) -> bool:
 	if index < 0 or index >= CARDS_PER_PAGE or at >= list.size():
 		return false
 	var card: Dictionary = list[at]
-	if card.has("max_stacks") and hero.upgrades.count(str(card.id)) >= int(card.max_stacks):
+	if not CARDS.available(hero.upgrades, hero.character_id, hero.base_air_jumps).has(card):
 		main._show_message(tr("%s is held already.") % tr(str(card.title)))
 		return false
 	# Each card of a match brings growth with it, and a match gives three: cards past the third

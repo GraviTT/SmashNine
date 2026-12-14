@@ -399,6 +399,8 @@ func _process(delta: float) -> void:
 		return
 	if not match_over and (not is_instance_valid(story_session) or story_session.accepts_gameplay()):
 		director.advance(delta)
+		if match_over:
+			return
 		hazards.advance(delta)
 		if director.phase == MATCH_DIRECTOR_SCRIPT.PHASE_SUDDEN_DEATH:
 			var band := director.get_sudden_death_band()
@@ -490,6 +492,8 @@ func _on_match_finished(winner: Node, reason: String) -> void:
 ## The result screen is a snapshot: fighters, monsters, hitboxes and projectiles stop,
 ## and fighters are protected from attacks whose start-up timers were already running.
 func _freeze_combat() -> void:
+	realm_monster_spawner.set_physics_process(false)
+	soul_crystal_spawner.set_physics_process(false)
 	for child in get_children():
 		if child is CharacterBody2D or child is Area2D:
 			child.process_mode = Node.PROCESS_MODE_DISABLED
@@ -509,7 +513,8 @@ func _on_realm_state_changed(_realm_index: int, _state: String) -> void:
 func _refresh_realm_visuals() -> void:
 	world.refresh_dynamic(Callable(director, "get_state"), Callable(director, "is_warning"))
 	_last_warning_sec = -1
-	if not is_instance_valid(story_session):
+	# A collapse can finish the match before its batched realm refresh arrives.
+	if not match_over and not is_instance_valid(story_session):
 		var playable := director.get_playable_indices()
 		realm_monster_spawner.sync_playable_realms(playable)
 		soul_crystal_spawner.sync_playable_realms(playable)
@@ -797,6 +802,9 @@ func get_ai_portals_for_realm(realm_index: int) -> Array:
 
 func move_ai_through_portal(ai_player: Node, portal: Dictionary) -> void:
 	if not _is_alive(ai_player) or not ai_player.can_use_portal() or not director.is_playable(portal.destination):
+		return
+	# The bot may still be walking to an edge portal when the center opens.
+	if not _get_portals_for_realm(ai_player.realm_index).has(portal):
 		return
 	_move_through_portal(ai_player, portal)
 

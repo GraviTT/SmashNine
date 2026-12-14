@@ -794,7 +794,8 @@ func apply_gravity_hold(at: Vector2, duration: float) -> void:
 
 ## Floating in Nova's gravity field for `duration` (refreshed while it stays inside).
 func apply_gravity_float(duration: float) -> void:
-	if state == State.DEFEATED:
+	# A field refreshes the lift every tick. Bosses must keep their actions.
+	if is_boss or state == State.DEFEATED:
 		return
 	if gravity_float_timer <= 0.0:
 		gravity_float_y = global_position.y - GRAVITY_FLOAT_RISE

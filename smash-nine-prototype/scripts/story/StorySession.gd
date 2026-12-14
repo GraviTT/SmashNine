@@ -125,7 +125,7 @@ func _spawn_wave() -> void:
 			var shadow: bool = spec.kind == "shadow"
 			var enemy_body: String = hero.body_type if shadow and str(spec.id) == main.story_hero else REGISTRY.get_bodies(str(spec.id))[0]
 			enemy = main._add_player(str(spec.id), false, point, realm, str(restored.get("body", enemy_body)))
-			var initial_cards: Array = _shadow_cards(int(spec.cards), index) if shadow else data.rival_mods.cards
+			var initial_cards: Array = _shadow_cards(int(spec.cards), index, enemy.base_air_jumps) if shadow else data.rival_mods.cards
 			for id in restored.get("cards", initial_cards):
 				var card := CARDS.find(id)
 				if not card.is_empty():
@@ -167,12 +167,12 @@ func _spawn_wave() -> void:
 		enemy.set_meta("story_wave_slot", index)
 	_restored_enemies.clear()
 
-func _shadow_cards(count: int, slot: int) -> Array:
+func _shadow_cards(count: int, slot: int, base_air_jumps: int) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([main.match_seed, "story_shadow", main.story_hero, wave_index, slot])
 	var result: Array[String] = []
 	for pick in count:
-		var offer := CARDS.draw_offer(rng, result)
+		var offer := CARDS.draw_offer(rng, result, "", 0, base_air_jumps)
 		result.append(str(offer[rng.randi_range(0, offer.size() - 1)].id))
 	return result
 
@@ -449,10 +449,12 @@ func finish(clear: bool) -> void:
 	rival_bar.visible = false
 	main.hud._set_match_hud_visible(false)
 	main.hud.hide_card_offer()
+	var save_error := PROGRESS.last_save_error
 	if clear:
-		PROGRESS.complete_stage(main.story_hero, int(data.id), hero.souls, hero.upgrades)
+		save_error = PROGRESS.complete_stage(main.story_hero, int(data.id), hero.souls, hero.upgrades)
 	main.story_last_result = {"clear": clear, "stage": int(data.id), "seconds": main.director.match_elapsed, "damage": damage_taken, "cards": hero.upgrades.duplicate()}
 	main.story_last_result.reason = main.director.finish_reason
+	main.story_last_result.save_error = save_error
 	if clear and int(data.id) == 9:
 		phase = "ending"
 		main.hud.frontend.show_story_ending()

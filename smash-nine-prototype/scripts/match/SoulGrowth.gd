@@ -1,7 +1,7 @@
 extends Node
 ## Turns soul thresholds into card offers (design D4). The match never pauses:
-## a human has CHOICE_TIME seconds to press 1-3, then the first card is taken;
-## bots pick after BOT_THINK_TIME from a seeded RNG, so a seed replays the same picks.
+## D61 4.C keeps the same live eight-second window for humans and bots for now.
+## At timeout humans take the first card, bots draw from a seeded RNG.
 ## What an offer holds is SoulCards.draw_offer's (D54): one action card at least, and the
 ## fighter's own card in its second offer.
 
@@ -11,7 +11,7 @@ signal offer_closed(player: Node, card: Dictionary, auto_picked: bool)
 const SOUL_CARDS := preload("res://scripts/match/SoulCards.gd")
 ## 8 s since D54 (5 s before): nineteen cards take longer to read than six.
 const CHOICE_TIME := 8.0
-const BOT_THINK_TIME := 0.6
+const BOT_THINK_TIME := CHOICE_TIME # Also read by tests/analysis/rule_probes.gd.
 
 var match_seed := 0
 ## player -> {"cards": Array[Dictionary], "time_left": float, "time_total": float}; the screen
@@ -33,11 +33,11 @@ func _on_threshold_reached(player: Node, _pick_number: int) -> void:
 
 func _open_offer(player: Node) -> void:
 	# The offer's number is the fighter's next pick: cards it began with count (a story rival's).
-	var cards: Array[Dictionary] = SOUL_CARDS.draw_offer(_rng_for(player), player.upgrades, str(player.character_id), int(player.soul_picks) + 1)
+	var cards := SOUL_CARDS.draw_offer(_rng_for(player), player.upgrades, str(player.character_id),
+		int(player.soul_picks) + 1, player.base_air_jumps)
 	if cards.is_empty():
 		return
-	var time := CHOICE_TIME if player.is_human else BOT_THINK_TIME
-	active_offers[player] = {"cards": cards, "time_left": time, "time_total": time}
+	active_offers[player] = {"cards": cards, "time_left": CHOICE_TIME, "time_total": CHOICE_TIME}
 	offer_opened.emit(player, cards)
 
 func _rng_for(player: Node) -> RandomNumberGenerator:

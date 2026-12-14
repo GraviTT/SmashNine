@@ -4,6 +4,7 @@ const SAVE_PATH := "user://story.cfg"
 const REGISTRY := preload("res://characters/CharacterRegistry.gd")
 const CARDS := preload("res://scripts/match/SoulCards.gd")
 static var runs: Dictionary = {}
+static var last_save_error: Error = OK
 static var _loaded := false
 
 static func uses_real_save() -> bool:
@@ -31,12 +32,14 @@ static func load_saved(test_path := "") -> void:
 
 static func save(test_path := "") -> Error:
 	if test_path == "" and not uses_real_save():
-		return OK
+		last_save_error = OK
+		return last_save_error
 	var config := ConfigFile.new()
 	config.set_value("meta", "version", 1)
 	for id in runs:
 		config.set_value("runs", id, runs[id])
-	return config.save(SAVE_PATH if test_path == "" else test_path)
+	last_save_error = config.save(SAVE_PATH if test_path == "" else test_path)
+	return last_save_error
 
 static func _validated(value: Dictionary) -> Dictionary:
 	var checkpoints := {"1": {"souls": 0, "cards": []}}
@@ -58,21 +61,25 @@ static func _validated(value: Dictionary) -> Dictionary:
 static func get_run(id: String) -> Dictionary:
 	return runs.get(id, {}).duplicate(true)
 
-static func new_journey(id: String, difficulty: String) -> void:
-	runs[id] = {"cleared": 0, "difficulty": difficulty, "done": false, "checkpoints": {"1": {"souls": 0, "cards": []}}}
-	save()
+static func _new_run(difficulty: String) -> Dictionary:
+	return {"cleared": 0, "difficulty": difficulty, "done": false, "checkpoints": {"1": {"souls": 0, "cards": []}}}
 
-static func set_difficulty(id: String, difficulty: String) -> void:
-	if runs.has(id):
-		runs[id].difficulty = "easy" if difficulty == "easy" else "normal"
-		save()
+static func new_journey(id: String, difficulty: String) -> Error:
+	runs[id] = _new_run(difficulty)
+	return save()
+
+static func set_difficulty(id: String, difficulty: String) -> Error:
+	if not runs.has(id):
+		return OK
+	runs[id].difficulty = "easy" if difficulty == "easy" else "normal"
+	return save()
 
 static func checkpoint(id: String, number: int) -> Dictionary:
 	return get_run(id).get("checkpoints", {}).get(str(number), {"souls": 0, "cards": []}).duplicate(true)
 
-static func complete_stage(id: String, number: int, souls: int, cards: Array) -> void:
+static func complete_stage(id: String, number: int, souls: int, cards: Array) -> Error:
 	if not runs.has(id):
-		new_journey(id, "normal")
+		runs[id] = _new_run("normal")
 	var run: Dictionary = runs[id]
 	# Replaying a cleared stage never overwrites a later checkpoint or rolls progress back.
 	if number > int(run.cleared):
@@ -80,7 +87,7 @@ static func complete_stage(id: String, number: int, souls: int, cards: Array) ->
 		if number < 9:
 			run.checkpoints[str(number + 1)] = {"souls": souls, "cards": cards.slice(0, 3).duplicate()}
 		run.done = number == 9
-	save()
+	return save()
 
 static func continue_stage(id: String) -> int:
 	return clampi(int(get_run(id).get("cleared", 0)) + 1, 1, 9)

@@ -183,7 +183,9 @@ func _check_view_and_wave(game: MAIN) -> void:
 	_check(waves == 2, "Corner collapse did not refresh exactly once")
 	_check(game.director.get_playable_indices().size() == 4 and game.players[0].is_realm_active,
 		"Collapse lost a relocated fighter")
-	_check(game.get_ai_portals_for_realm(game.players[0].realm_index).is_empty(), "Stale portals after collapse")
+	var ring := game.get_ai_portals_for_realm(game.players[0].realm_index)
+	_check(ring.size() == 2 and ring.all(func(p: Dictionary) -> bool: return game.director.is_playable(p.destination)),
+		"Corner collapse must replace old exits with two playable edge routes")
 	game.director.advance(60.0)
 	await process_frame
 	_check(waves == 3, "Center opening and edge warning should share one refresh")

@@ -86,6 +86,7 @@ static func music(source: Node, id: String) -> void:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	SETTINGS.load_saved()
+	_ensure_master_limiter()
 	pitch_rng.seed = 517793
 	for index in POOL_SIZE:
 		var voice := AudioStreamPlayer.new()
@@ -104,6 +105,17 @@ func _ready() -> void:
 		_waiting = null
 	if unlocked and pending_music != "":
 		unlock()
+
+## AudioServer outlives the scene and the manager. Limit the combined SFX and music once.
+func _ensure_master_limiter() -> void:
+	var master := AudioServer.get_bus_index("Master")
+	for i in AudioServer.get_bus_effect_count(master):
+		if AudioServer.get_bus_effect(master, i) is AudioEffectLimiter:
+			return
+	var limiter := AudioEffectLimiter.new()
+	limiter.ceiling_db = -0.5
+	limiter.threshold_db = -1.5
+	AudioServer.add_bus_effect(master, limiter)
 
 ## Leaving the tree only pauses a player's sounds, and the mixer thread keeps a stopped sound
 ## (and its loaded file) until a few buffers later. Stop everything and give the mixer that

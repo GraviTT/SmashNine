@@ -753,12 +753,16 @@ func _test_adopted_files() -> void:
 
 ## The game's own start-up: the engine readies Main before the root, so install() must defer
 ## the manager. Until 10-29 the root refused it there and the whole game was silent; every test
-## here adds Main to a ready root and never saw it. Runs tests/audio_startup_probe.gd in a
-## child Godot with the main scene as its argument (that is what reproduces the start-up order).
+## here adds Main to a ready root and never saw it. run_all runs the start-up probe first
+## to keep one engine at a time. Standalone runs still launch the probe themselves.
 func _test_startup_path() -> void:
 	var output: Array = []
-	var args := ["--headless", "--path", ProjectSettings.globalize_path("res://"), "-s", "res://tests/audio_startup_probe.gd", "res://scenes/Main.tscn"]
-	var code := OS.execute(OS.get_executable_path(), args, output, true)
+	var code := 0
+	if OS.has_environment("SMASH_NINE_AUDIO_STARTUP_LOG"):
+		output.append(OS.get_environment("SMASH_NINE_AUDIO_STARTUP_LOG"))
+	else:
+		var args := ["--headless", "--path", ProjectSettings.globalize_path("res://"), "-s", "res://tests/audio_startup_probe.gd", "res://scenes/Main.tscn"]
+		code = OS.execute(OS.get_executable_path(), args, output, true)
 	var info: Dictionary = {}
 	var errors: Array[String] = []
 	for row: String in "\n".join(output).split("\n"):

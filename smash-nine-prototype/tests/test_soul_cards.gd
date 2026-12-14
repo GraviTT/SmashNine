@@ -256,8 +256,8 @@ func _test_offer_through_soul_growth() -> void:
 	bot.set_physics_process(false)
 	growth.register_player(bot)
 	bot.add_souls(25)
-	if not is_equal_approx(float(growth.get_offer(bot).get("time_left", 0.0)), SOUL_GROWTH.BOT_THINK_TIME):
-		_fail("A bot takes its card after its own short wait")
+	if not is_equal_approx(float(growth.get_offer(bot).get("time_left", 0.0)), SOUL_GROWTH.CHOICE_TIME):
+		_fail("A bot has the same eight-second choice window as a person")
 	growth.queue_free()
 	frey.queue_free()
 	bot.queue_free()

@@ -254,10 +254,13 @@ func _test_soul_thresholds_and_cards() -> void:
 	if str(thresholds) != "[1, 2, 3]":
 		_fail("Crossing 25/50/75 at once should fire 1, 2, 3; got %s" % str(thresholds))
 		return
-	for attempt in 40:
-		await create_timer(0.1).timeout
-		if bot.soul_picks >= 3:
-			break
+	# Advance each queued eight-second decision without waiting 24 wall-clock seconds.
+	for pick in 3:
+		growth._process(7.99)
+		if bot.soul_picks != pick:
+			_fail("Bot picked card %d before its 8 s window elapsed" % (pick + 1))
+			return
+		growth._process(0.02)
 	if bot.soul_picks != 3 or bot.upgrades.size() != 3:
 		_fail("Bot should have taken exactly 3 cards, took %d" % bot.soul_picks)
 		return

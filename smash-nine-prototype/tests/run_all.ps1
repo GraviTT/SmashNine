@@ -37,7 +37,7 @@ $tests += @("test_freed_targets")
 $tests += @("test_gamepad")
 $tests += @("test_fighter_names")
 $tests += @("test_phase15_state_integrity", "test_phase15_combat_input")
-$tests += @("test_phase15_rng_perf")
+$tests += @("test_phase15_rng_perf", "test_phase15_systems_polish")
 $failed = @()
 $missing = 0
 $executed = 0
@@ -49,6 +49,13 @@ $certificateNoise = 0
 function Invoke-Godot([string[]]$GodotArgs) {
 	$psi = New-Object System.Diagnostics.ProcessStartInfo
 	$psi.FileName = $godot
+	# Finish the real scene start-up before test_audio opens a second engine.
+	# Pass its raw output just to this test. The same assertions run in both modes.
+	if ($GodotArgs -contains "tests/test_audio.gd") {
+		$startup = Invoke-Godot @("--headless", "--path", ".", "-s", "tests/audio_startup_probe.gd", "res://scenes/Main.tscn")
+		if ($startup.Code -ne 0 -or (Get-EngineErrors $startup.Output).Count -gt 0) { return $startup }
+		$psi.EnvironmentVariables["SMASH_NINE_AUDIO_STARTUP_LOG"] = $startup.Output
+	}
 	$psi.Arguments = ($GodotArgs | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -join ' '
 	$psi.WorkingDirectory = $project
 	$psi.RedirectStandardOutput = $true
@@ -59,6 +66,7 @@ function Invoke-Godot([string[]]$GodotArgs) {
 	$stderr = $process.StandardError.ReadToEnd()
 	$process.WaitForExit()
 	$output = $stdoutTask.Result + "`n" + $stderr
+	if ($GodotArgs -contains "tests/test_audio.gd") { $output = $startup.Output + "`n" + $output }
 	if ($env:GODOT_TEST_LOG_DIR) {
 		New-Item -ItemType Directory -Force -Path $env:GODOT_TEST_LOG_DIR | Out-Null
 		$stem = ($GodotArgs | Where-Object { $_ -match '\.gd$' } | Select-Object -First 1)

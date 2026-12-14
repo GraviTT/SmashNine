@@ -171,9 +171,25 @@ func get_portal_stand_point(realm_index: int, direction: Vector2i) -> Vector2:
 ## destinations are still playable.
 func get_portals(realm_index: int, state_of: Callable) -> Array[Dictionary]:
 	var portals: Array[Dictionary] = []
+	if state_of.call(realm_index) not in ["stable", "warning"]:
+		return portals
 	var current_grid: Vector2i = maps[realm_index].grid
+	var center: Vector2i = maps[CENTRAL_REALM_INDEX].grid
+	var radial := current_grid - center
+	# D61 3.B: only the gap between both waves has four collapsed corners
+	# and a locked center. Story stages with locked neighbours keep their own exits.
+	var ring: bool = radial.length_squared() == 1 and state_of.call(CENTRAL_REALM_INDEX) == "locked" \
+		and get_corner_indices().all(func(i: int) -> bool: return state_of.call(i) == "collapsed")
 	for direction in get_neighbor_directions(realm_index):
 		var destination_index := find_by_grid(current_grid + direction)
+		var entry_direction := direction
+		if ring:
+			# Turn around the fallen corner. Top -> left uses the top realm's
+			# LEFT anchor and lands over the left realm's UP (return) anchor.
+			if direction == -radial:
+				continue
+			destination_index = find_by_grid(center + direction)
+			entry_direction = -radial
 		var destination_state: String = state_of.call(destination_index)
 		if destination_state != "stable" and destination_state != "warning":
 			continue
@@ -184,7 +200,7 @@ func get_portals(realm_index: int, state_of: Callable) -> Array[Dictionary]:
 			"destination_state": destination_state,
 			"direction": direction,
 			"rect": Rect2(stand + Vector2(-70.0, -100.0), Vector2(140.0, 112.0)),
-			"entry_position": get_portal_entry_position(destination_index, direction),
+			"entry_position": get_portal_entry_position(destination_index, entry_direction),
 			"layout": {
 				"position": stand + Vector2(0.0, -50.0),
 				"support": stand,

@@ -163,7 +163,8 @@ func _run_event(event: Dictionary) -> void:
 			for realm_index in realms:
 				_set_state(int(realm_index), STATE_COLLAPSED)
 			_relocate_trapped_combatants(realms)
-			announcement.emit(tr("%s collapsed.") % _realm_names(realms))
+			if not match_over:
+				announcement.emit(tr("%s collapsed.") % _realm_names(realms))
 		"open":
 			for realm_index in realms:
 				_set_state(int(realm_index), STATE_STABLE)
@@ -182,7 +183,7 @@ func _seconds_until_next(kind: String) -> float:
 	return 0.0
 
 func _set_phase(new_phase: String) -> void:
-	if phase == new_phase:
+	if phase == new_phase or (match_over and new_phase != PHASE_OVER):
 		return
 	phase = new_phase
 	phase_changed.emit(phase)

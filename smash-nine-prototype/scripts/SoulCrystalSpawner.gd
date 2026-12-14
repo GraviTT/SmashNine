@@ -10,6 +10,7 @@ const RESPAWN_DELAY := 25.0
 var spawn_points_provider: Callable
 var playable_realm_provider: Callable
 var crystals: Dictionary = {}
+var _respawn_in: Dictionary[int, float] = {}
 var _rng := RandomNumberGenerator.new()
 
 func configure(new_spawn_points_provider: Callable, new_playable_realm_provider: Callable, match_seed: int) -> void:
@@ -18,6 +19,9 @@ func configure(new_spawn_points_provider: Callable, new_playable_realm_provider:
 	_rng.seed = hash([match_seed, "soul_crystals"])
 
 func sync_playable_realms(playable_realms: Array[int]) -> void:
+	for realm_index in _respawn_in.keys():
+		if not playable_realms.has(realm_index):
+			_respawn_in.erase(realm_index)
 	for realm_index in crystals.keys():
 		if not playable_realms.has(realm_index):
 			if is_instance_valid(crystals[realm_index]):
@@ -26,7 +30,8 @@ func sync_playable_realms(playable_realms: Array[int]) -> void:
 				crystals[realm_index].queue_free()
 			crystals.erase(realm_index)
 	for realm_index in playable_realms:
-		_spawn(realm_index)
+		if not _respawn_in.has(realm_index):
+			_spawn(realm_index)
 
 func get_crystal(realm_index: int) -> Node:
 	var crystal: Variant = crystals.get(realm_index)
@@ -53,8 +58,16 @@ func _on_broken(_crystal: Node, attacker: Node, realm_index: int) -> void:
 	elif is_instance_valid(attacker) and attacker.has_method("add_souls"):
 		attacker.add_souls(CRYSTAL_SCRIPT.SOUL_REWARD)
 	crystals.erase(realm_index)
-	get_tree().create_timer(RESPAWN_DELAY).timeout.connect(_respawn.bind(realm_index))
+	_respawn_in[realm_index] = RESPAWN_DELAY
 
-func _respawn(realm_index: int) -> void:
-	if playable_realm_provider.is_valid() and playable_realm_provider.call().has(realm_index):
-		_spawn(realm_index)
+## The cooldown belongs to the spawner so freezing it also stops pending refills.
+func _physics_process(delta: float) -> void:
+	if _respawn_in.is_empty():
+		return
+	for realm_index in _respawn_in.keys():
+		_respawn_in[realm_index] -= delta
+		if _respawn_in[realm_index] > 0.000001:
+			continue
+		_respawn_in.erase(realm_index)
+		if playable_realm_provider.is_valid() and playable_realm_provider.call().has(realm_index):
+			_spawn(realm_index)

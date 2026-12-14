@@ -10,11 +10,14 @@ extends RefCounted
 ## A card with "max_stacks" is not offered again once the player owns that many (Last Stand x3 cut
 ## sudden-death ring-outs 40 -> 14); every action and character card of D54 is taken once.
 
+const REGISTRY := preload("res://characters/CharacterRegistry.gd")
+const PLAYER_BASE := preload("res://characters/common/PlayerBase.gd")
+
 const CARDS: Array[Dictionary] = [
 	{"id": "power", "title": "Power", "kind": "stat", "text": "Attack +12%", "effects": {"attack_multiplier": 1.12}},
 	{"id": "vitality", "title": "Vitality", "kind": "stat", "text": "Max HP +15, heal 15", "effects": {"bonus_max_hp": 15.0}},
 	{"id": "swiftness", "title": "Swiftness", "kind": "stat", "text": "Move speed +8%", "effects": {"speed_multiplier": 1.08}},
-	{"id": "anchor", "title": "Anchor", "kind": "stat", "text": "Knockback taken -15%", "effects": {"weight_multiplier": 1.15}},
+	{"id": "anchor", "title": "Anchor", "kind": "stat", "text": "Knockback taken -15%", "effects": {"weight_multiplier": 1.0 / 0.85}},
 	{"id": "sky_step", "title": "Sky Step", "kind": "action", "text": "+1 air jump", "effects": {"bonus_air_jumps": 1}, "max_stacks": 2},
 	# A stat card in the pool the user approved (D54); it was shown as an action card before.
 	{"id": "last_stand", "title": "Last Stand", "kind": "stat", "text": "Ring-out damage -30%", "effects": {"ringout_damage_scale": 0.7}, "max_stacks": 1},
@@ -42,12 +45,18 @@ const CHARACTER_CARD_PICK := 2
 
 ## The cards `character_id` can be offered now: the common ones and its own, less those it already
 ## holds as many of as it may. An empty id (a caller that knows no fighter) leaves the own cards out.
-static func available(owned: Array[String], character_id := "") -> Array[Dictionary]:
+static func available(owned: Array[String], character_id := "", base_air_jumps := -1) -> Array[Dictionary]:
+	# Preview callers may only have a character id. Live offers pass the fighter's base.
+	if base_air_jumps < 0:
+		var data: Dictionary = REGISTRY.ENTRIES[character_id].data.get_data() if REGISTRY.ENTRIES.has(character_id) else {}
+		base_air_jumps = int(data.get("air_jumps", 1))
 	var pool: Array[Dictionary] = []
 	for card in CARDS:
 		if card.has("character") and str(card.character) != character_id:
 			continue
 		if card.has("max_stacks") and owned.count(card.id) >= int(card.max_stacks):
+			continue
+		if card.id == "sky_step" and base_air_jumps + owned.count("sky_step") >= PLAYER_BASE.MAX_AIR_JUMPS:
 			continue
 		pool.append(card)
 	return pool
@@ -58,8 +67,8 @@ static func available(owned: Array[String], character_id := "") -> Array[Diction
 ## - the rest from everything left.
 ## The three are then put in a drawn order, so that the card an offer must hold has no fixed place
 ## (a person who lets the time run out takes the first).
-static func draw_offer(rng: RandomNumberGenerator, owned: Array[String], character_id := "", pick_number := 0) -> Array[Dictionary]:
-	var pool := available(owned, character_id)
+static func draw_offer(rng: RandomNumberGenerator, owned: Array[String], character_id := "", pick_number := 0, base_air_jumps := -1) -> Array[Dictionary]:
+	var pool := available(owned, character_id, base_air_jumps)
 	var offer: Array[Dictionary] = []
 	if pick_number == CHARACTER_CARD_PICK:
 		for card in pool:

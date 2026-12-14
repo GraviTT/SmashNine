@@ -4,7 +4,7 @@ const AUDIO := preload("res://scripts/audio/AudioManager.gd")
 
 signal hp_changed(player: Node)
 ## Every HP loss with its cause: source is "hit" (attacker is who hit) or "environment"
-## (ring-out, collapse, sudden death; attacker is only the KO credit, if any).
+## (ring-out, collapse, sudden death; only ring-outs credit a recent attacker).
 signal damaged(player: Node, amount: float, attacker: Node, source: String)
 ## Permanent elimination (design D1). The training dummy is the only combatant that comes back.
 signal defeated(player: Node, attacker: Node)
@@ -92,6 +92,7 @@ const SOUL_THRESHOLDS: Array[int] = [25, 50, 75]
 ## Each soul pick also advances the character's own growth curve by this many former levels.
 const GROWTH_STEPS_PER_PICK := 3
 const SOULS_PER_DAMAGE := 0.2
+const MIN_NORMAL_DAMAGE := 0.2
 const SOULS_PER_KNOCKOUT := 12
 const ULTIMATE_COOLDOWN := 30.0
 ## Soul cards that act through the fighter (D54, scripts/match/SoulCards.gd). The numbers the user
@@ -930,7 +931,7 @@ func _apply_movement(delta: float) -> void:
 		mobility_scale = ATTACK_GROUND_MOBILITY if is_on_floor() else ATTACK_AIR_MOBILITY
 	if not custom_gravity_applied:
 		if absf(move_input) > 0.01:
-			facing = signi(int(move_input))
+			facing = 1 if move_input > 0.0 else -1
 			velocity.x = move_toward(velocity.x, move_input * speed * control_speed_scale * mobility_scale * character_movement_multiplier, accel * mobility_scale * character_movement_multiplier * delta)
 		else:
 			velocity.x = move_toward(velocity.x, 0.0, FRICTION * (ground_traction if is_on_floor() else 1.0) * delta)
@@ -1364,8 +1365,8 @@ func _get_attack_direction() -> Vector2:
 	var direction := Vector2(x, y)
 	if direction.length() < 0.2:
 		direction = Vector2(facing, 0)
-	if absf(direction.x) > 0.2:
-		facing = signi(int(direction.x))
+	if absf(direction.x) > 0.05:
+		facing = 1 if direction.x > 0.0 else -1
 	return direction.normalized()
 
 func _get_basic_attack_type(direction: Vector2) -> String:
@@ -1653,6 +1654,18 @@ func _spawn_projectile(size: Vector2, damage: float, knockback: float, direction
 func apply_hit(attacker: Node, damage: float, base_knockback: float, direction: Vector2, damage_type := DAMAGE_NORMAL) -> bool:
 	return apply_incoming_hit(attacker, damage, base_knockback, direction, damage_type, Vector2.ZERO)
 
+## Both ordinary hits and forced launches can be absorbed. Luna's barrier
+## takes the incoming amount, but only damage reaching HP earns attribution.
+func _apply_hit_damage(attacker: Node, damage: float, damage_type: String, guard_reduction: float, absorption: float) -> float:
+	last_incoming_damage = _calculate_incoming_damage(attacker, damage, damage_type) * (1.0 - guard_reduction)
+	var final_damage := last_incoming_damage * (absorption if absorption >= 0.0 else 1.0)
+	hp = maxf(hp - final_damage, 0.0)
+	if final_damage > 0.0:
+		_remember_attacker(attacker)
+		_credit_damage(attacker, final_damage)
+	damaged.emit(self, final_damage, attacker if is_instance_valid(attacker) else null, "hit")
+	return final_damage
+
 func apply_incoming_hit(attacker: Node, damage: float, base_knockback: float, direction: Vector2, damage_type: String, travel: Vector2, stun_duration := 0.0) -> bool:
 	last_hit_absorbed = false
 	if is_defeated or is_invulnerable():
@@ -1663,17 +1676,9 @@ func apply_incoming_hit(attacker: Node, damage: float, base_knockback: float, di
 		return false
 	if is_guarding and guard_result == GUARD_NONE:
 		_stop_guard(true)
-	_remember_attacker(attacker)
 	var absorption := _incoming_absorption() if guard_result == GUARD_NONE else -1.0
-	var final_damage := _calculate_incoming_damage(attacker, damage, damage_type)
 	var guard_reduction := _get_guard_reduction() if guard_result == GUARD_BLOCK else 0.0
-	final_damage *= 1.0 - guard_reduction
-	last_incoming_damage = final_damage
-	if absorption >= 0.0:
-		final_damage *= absorption
-	hp = maxf(hp - final_damage, 0.0)
-	_credit_damage(attacker, final_damage)
-	damaged.emit(self, final_damage, attacker if is_instance_valid(attacker) else null, "hit")
+	var final_damage := _apply_hit_damage(attacker, damage, damage_type, guard_reduction, absorption)
 	var hitstop_scale := _hitstop_scale_from(attacker)
 	if _finish_absorbed_hit(absorption, attacker, base_knockback, direction, final_damage):
 		return true
@@ -1789,17 +1794,9 @@ func apply_forced_launch_hit(attacker: Node, damage: float, launch_velocity: Vec
 		return false
 	if is_guarding and guard_result == GUARD_NONE:
 		_stop_guard(true)
-	_remember_attacker(attacker)
 	var absorption := _incoming_absorption() if guard_result == GUARD_NONE else -1.0
-	var final_damage := _calculate_incoming_damage(attacker, damage, damage_type)
 	var guard_reduction := _get_guard_reduction() if guard_result == GUARD_BLOCK else 0.0
-	final_damage *= 1.0 - guard_reduction
-	last_incoming_damage = final_damage
-	if absorption >= 0.0:
-		final_damage *= absorption
-	hp = maxf(hp - final_damage, 0.0)
-	_credit_damage(attacker, final_damage)
-	damaged.emit(self, final_damage, attacker if is_instance_valid(attacker) else null, "hit")
+	var final_damage := _apply_hit_damage(attacker, damage, damage_type, guard_reduction, absorption)
 	var hitstop_scale := _hitstop_scale_from(attacker)
 	if _finish_absorbed_hit(absorption, attacker, launch_velocity.length(), direction, final_damage):
 		return true
@@ -2203,7 +2200,8 @@ func _calculate_incoming_damage(attacker: Node, base_damage: float, damage_type:
 	var attacker_scale := 1.0
 	if is_instance_valid(attacker) and attacker.has_method("damage_scale_against"):
 		attacker_scale = float(attacker.damage_scale_against(self))
-	return maxf(base_damage * attacker_power / 100.0 * 100.0 / (100.0 + maxf(defense, 0.0)) * incoming_damage_scale * mark_scale * attacker_scale, 1.0)
+	var computed := base_damage * attacker_power / (100.0 + maxf(defense, 0.0)) * incoming_damage_scale * mark_scale * attacker_scale
+	return maxf(computed, MIN_NORMAL_DAMAGE)
 
 func _get_hit_direction(direction: Vector2, was_grounded: bool) -> Vector2:
 	var hit_direction := direction.normalized()
@@ -2230,8 +2228,14 @@ func _get_hitstun(final_knockback: float, was_grounded: bool) -> float:
 ## Ring-out: fixed HP loss set by the match phase, then back to this realm's spawn
 ## with brief protection. Credit goes to whoever hit last within LAST_ATTACKER_MEMORY.
 func _ringout() -> void:
+	if is_defeated:
+		return
 	respawn_count += 1
-	apply_environment_damage(ringout_damage * ringout_damage_scale, _get_valid_last_attacker())
+	var attacker := _get_valid_last_attacker()
+	# Pay only the HP actually lost. _defeat handles the separate KO bonus once.
+	var loss := minf(hp, ringout_damage * ringout_damage_scale)
+	_credit_damage(attacker, loss)
+	apply_environment_damage(loss, attacker)
 	if not is_defeated:
 		_respawn()
 		grant_protection()
@@ -2255,7 +2259,7 @@ func _remember_attacker(attacker: Node) -> void:
 		last_attacker_timer = LAST_ATTACKER_MEMORY
 
 func _get_valid_last_attacker() -> Node:
-	if is_instance_valid(last_attacker) and last_attacker_timer > 0.0:
+	if is_instance_valid(last_attacker) and last_attacker_timer > 0.0 and last_attacker != self and last_attacker.get("is_dummy") != true:
 		return last_attacker
 	last_attacker = null
 	return null

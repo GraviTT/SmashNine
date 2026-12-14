@@ -76,7 +76,7 @@ func refresh_dynamic(state_of: Callable, is_warning: Callable) -> void:
 		_states[i] = state
 		# Do not tile hundreds of looping seals/cracks in inaccessible realms. A
 		# camera explicitly entering one will materialize its overlay on demand.
-		if dynamic.is_visible_in_tree() and state == "warning":
+		if dynamic.is_visible_in_tree() and state != "stable":
 			_create_state_overlay(dynamic, i, state)
 		if state == "stable" or state == "warning":
 			for portal in layout.get_portals(i, state_of):

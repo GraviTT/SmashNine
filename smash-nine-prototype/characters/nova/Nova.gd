@@ -329,7 +329,7 @@ func _vector_side_strike(airborne: bool, travel_direction: Vector2) -> void:
 	if direction == Vector2.ZERO:
 		direction = Vector2(facing, 0.0)
 	if absf(direction.x) > 0.16:
-		facing = signi(int(direction.x))
+		facing = 1 if direction.x > 0.0 else -1
 	var travel := lerpf(76.0, 138.0, STRIKE_POWER)
 	velocity += direction * lerpf(65.0, 165.0, STRIKE_POWER)
 	if airborne:
