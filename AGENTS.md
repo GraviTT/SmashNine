@@ -6,6 +6,12 @@
 Claude is the lead: it owns the product code, decides, fixes and merges.
 Codex runs as units (tester, analyst, builder) in its own clones and writes only the paths its task card allows.
 
+## 3-Session Operating Split (2026-12-14, User Approved)
+- **① 총괄 (Lead / Code Integration)**: Owns all core/shared code (`scripts/`, `characters/common/`, `tests/`, `project.godot`, `design/ROADMAP.md`, `design/DECISIONS.md`), final merges to `main`, `run_all.ps1`, and `tools/build_web.ps1`.
+- **② 이미지/스프라이트 담당 (Art & Visuals)**: Owns `assets/art/`, `art/bakeoff/`, `tools/pick_cup/`, `tools/motion_viewer/`. No gameplay code edits; hands user-adopted assets to ① 총괄 for wiring.
+- **③ 스킬 및 밸런스 담당 (Creative & Balance)**: User's creative studio for character kits (`Yuki`, `Jupi`, `Borok`, `Doron`) and 6-fighter balance/feel (`reports/*-kit-*/`, `design/SKILLS.md`; numeric tuning only on `*Data.gd`/skill constants in a separate branch/worktree if measuring, merged via ① 총괄). Never edit art or shared core files directly.
+- **Shared PC Cap**: Max `2` concurrent `codex exec` and max `1` Godot process across all sessions (check `run_worker.py busy` before launching heavy runs).
+
 ## Read first
 
 1. `design/DECISIONS.md` — current decisions and the numbers behind them (wins over every other doc)
