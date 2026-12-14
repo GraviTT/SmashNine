@@ -12,6 +12,7 @@ var damage_type := "normal"
 const ART_SETTINGS := preload("res://scripts/ArtSettings.gd")
 const VFX := preload("res://scripts/Vfx.gd")
 const PROJECTILE_BARRIERS := preload("res://scripts/ProjectileBarriers.gd")
+const HIT_CONTEXT := preload("res://scripts/HitContext.gd")
 ## Effect strip played where this projectile hits (scripts/Vfx.gd name), tinted.
 var impact_vfx := ""
 var impact_tint := Color.WHITE
@@ -142,7 +143,7 @@ func _on_body_entered(body: Node) -> void:
 		return
 	if body.has_method("apply_hit"):
 		hit_targets.append(body)
-		var landed = body.apply_hit(source, damage, knockback, direction, damage_type)
+		var landed: Variant = HIT_CONTEXT.projectile_hit(body, source, damage, knockback, direction, damage_type)
 		if hit_slow_time > 0.0 and landed != false and body.has_method("apply_slow"):
 			body.apply_slow(hit_slow_time)
 		if impact_vfx != "":

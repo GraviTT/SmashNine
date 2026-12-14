@@ -11,11 +11,12 @@ Design decisions and their reasons: `../design/DECISIONS.md`. Milestones: `../de
 | Key | Action |
 |---|---|
 | A / D | move |
-| W | jump (one air jump; Sky Step card adds more) |
+| W / Up | aim up |
+| Space | jump or air jump |
 | S, S | drop through a thin platform |
-| Space | guard (tap right before a hit to parry) |
+| Shift | hold to guard, press just before a hit to parry |
 | J | basic attack (direction keys change it) |
-| K / L | skills |
+| K / L / U | skills (U for fighters with a third skill) |
 | I | ultimate (30 s cooldown) |
 | Q | use the portal you are standing on |
 | 1 / 2 / 3 | pick a soul card when offered |

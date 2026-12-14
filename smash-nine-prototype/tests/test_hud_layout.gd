@@ -159,6 +159,9 @@ func _check_slots(hud: Node, view: Vector2, character: String, where: String) ->
 func _check_pad_badges(hud: Node, human: Node, where: String) -> void:
 	for pad in [true, false]:
 		GLYPHS.apply(hud, pad)
+		var hint := tr(GLYPHS.CONTROLS_PAD if pad else hud.CONTROLS_SHORT)
+		_check(GLYPHS._same(hud.controls_label.text, hint) and hud.controls_label_width() <= hud.CARD_WIDTH,
+			"Device change must fit the current hints immediately (%s, pad %s)" % [where, pad])
 		hud.update_skill_bar(human, 0.016)
 		for slot: String in hud.SKILL_SLOTS:
 			var nodes: Dictionary = hud.skill_slots[slot]

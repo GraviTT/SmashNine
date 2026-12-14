@@ -53,7 +53,7 @@ func _on_body_entered(body: Node) -> void:
 		return
 	if body.has_method("apply_hit"):
 		hit_targets.append(body)
-		var landed: Variant = body.apply_hit(source, damage, knockback, direction, damage_type)
+		var landed: Variant = HIT_CONTEXT.projectile_hit(body, source, damage, knockback, direction, damage_type)
 		if landed != false and slow_duration > 0.0 and body.has_method("apply_control_pull"):
 			body.apply_control_pull(body.global_position, 0.0, 0.0, slow_duration)
 		if projectile_kind == "bomb":

@@ -1,5 +1,7 @@
 extends Area2D
 
+const HIT_CONTEXT := preload("res://scripts/HitContext.gd")
+
 const HIT_INTERVAL := 0.22
 const VFX := preload("res://scripts/Vfx.gd")
 const GAME_SCALE := preload("res://scripts/GameScale.gd")
@@ -123,14 +125,14 @@ func _try_hit_body(body: Node) -> void:
 	var target_id := body.get_instance_id()
 	if target_cooldowns.has(target_id):
 		return
-	var landed = body.apply_hit(source, damage_per_tick, knockback_per_tick, direction)
+	var landed: Variant = HIT_CONTEXT.projectile_hit(body, source, damage_per_tick, knockback_per_tick, direction)
 	if landed == false:
 		target_cooldowns[target_id] = hit_interval * 0.55
 		return
 	target_cooldowns[target_id] = hit_interval
 	if is_instance_valid(source) and source.has_method("count_move") and body.is_in_group("players"):
 		source.count_move("beam_ticks")
-	if hold_hitstun > 0.0 and body.get("hitstun_timer") != null:
+	if hold_hitstun > 0.0 and body.get("hitstun_timer") != null and body.get("last_hit_absorbed") != true:
 		body.set("hitstun_timer", maxf(float(body.get("hitstun_timer")), hold_hitstun))
 	if is_instance_valid(source) and source.has_method("on_attack_landed"):
 		source.on_attack_landed(global_position + direction * beam_length * 0.35, damage_per_tick, knockback_per_tick)
@@ -141,7 +143,7 @@ func _final_blast() -> void:
 	for body in get_overlapping_bodies():
 		if body == source or not body.has_method("apply_hit"):
 			continue
-		var landed = body.apply_hit(source, final_damage, final_knockback, Vector2(direction.x, -0.35))
+		var landed: Variant = HIT_CONTEXT.projectile_hit(body, source, final_damage, final_knockback, direction, "normal", Vector2(direction.x, -0.35))
 		if landed != false and source.has_method("on_attack_landed"):
 			source.on_attack_landed((body as Node2D).global_position + Vector2(0, -34), final_damage, final_knockback)
 	VFX.spawn(get_parent(), "luna_comet_burst", global_position + direction * beam_length * 0.5, Vector2.ONE * 1.2 * GAME_SCALE.COMBAT, false, 6)

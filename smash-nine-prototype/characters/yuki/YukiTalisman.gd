@@ -1,5 +1,7 @@
 extends Area2D
 
+const HIT_CONTEXT := preload("res://scripts/HitContext.gd")
+
 const ART_SETTINGS := preload("res://scripts/ArtSettings.gd")
 const TALISMAN_ART := "res://assets/art/effects/yuki_talisman.png"
 const GAME_SCALE := preload("res://scripts/GameScale.gd")
@@ -137,6 +139,6 @@ func _hit_body(body: Node) -> void:
 	if body.has_method("is_owned_by") and body.is_owned_by(source):
 		return
 	hit_targets.append(body)
-	var landed = body.apply_hit(source, damage, knockback, direction)
+	var landed: Variant = HIT_CONTEXT.projectile_hit(body, source, damage, knockback, direction)
 	if landed != false and is_instance_valid(source) and source.has_method("on_attack_landed"):
 		source.on_attack_landed(global_position, damage, knockback)

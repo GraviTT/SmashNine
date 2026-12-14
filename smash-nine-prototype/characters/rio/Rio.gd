@@ -446,10 +446,9 @@ func _air_slash() -> void:
 
 ## Air down: a diagonal plunge. Locked until landing, so a whiff is punishable.
 func _plunge_start() -> void:
-	attack_lock_timer = PLUNGE_STARTUP + 0.42
+	_begin_attack_lock(PLUNGE_STARTUP + 0.42, PLUNGE_STARTUP)
 	_play_move_sprite_pose(&"plunge", -1, -1, PLUNGE_STARTUP + 0.42, -1, -1, PLUNGE_STARTUP)
 	action_locked_until_land = true
-	current_attack_started_airborne = true
 	velocity = Vector2(facing * 60.0, -80.0 * GAME_SCALE.JUMP_SPEED)
 	_play_attack_windup()
 	if not await _wait_action(PLUNGE_STARTUP):
@@ -554,8 +553,7 @@ func _sword_blink() -> void:
 	skill_dash_timer = 0.0
 	_end_skill_dash()
 	velocity = Vector2.ZERO
-	attack_lock_timer = BLINK_RECOVERY
-	current_attack_started_airborne = not is_on_floor()
+	_begin_attack_lock(BLINK_RECOVERY)
 	_play_move_sprite_pose(&"dimension_slash", -1, -1, BLINK_RECOVERY, 3, 5)
 	_spawn_sweeping_attack(Vector2(56, 44), [
 		Vector2(10 * facing, -44),
@@ -577,14 +575,13 @@ func _counter_start() -> void:
 	counter_cooldown_timer = COUNTER_COOLDOWN
 	counter_timer = COUNTER_TIME
 	counter_triggered = false
-	attack_lock_timer = COUNTER_TIME
+	_begin_attack_lock(COUNTER_TIME)
 	if _has_kit_row(&"counter_stance"):
 		_play_move_sprite_pose(&"counter_stance", -1, -1, COUNTER_TIME)
 	elif character_sprite.sprite_frames.has_animation(_get_sprite_animation_name(&"rune_shield")):
 		_play_move_sprite_pose(&"rune_shield", -1, -1, COUNTER_TIME)
 	else:
 		_play_sprite_action(&"shield", COUNTER_TIME)
-	current_attack_started_airborne = false
 	_freeze_movement(COUNTER_TIME)
 	velocity = Vector2.ZERO
 	_show_stance(true)
@@ -693,8 +690,7 @@ func _decoy_cast() -> void:
 	velocity = Vector2.ZERO
 	skill_dash_timer = 0.0
 	_end_skill_dash()
-	attack_lock_timer = DECOY_RECOVERY
-	current_attack_started_airborne = not is_on_floor()
+	_begin_attack_lock(DECOY_RECOVERY)
 	var step: Array = _kit_pose(&"decoy_step", Vector2i(2, 5), &"dimension_slash", Vector2i(4, 5))
 	_play_move_sprite_pose(step[0], -1, -1, DECOY_RECOVERY, step[1].x, step[1].y)
 	_play_blink_trail(start, global_position)
@@ -717,7 +713,7 @@ func _decoy_swap() -> void:
 	knockback_velocity = Vector2.ZERO
 	skill_dash_timer = 0.0
 	_end_skill_dash()
-	attack_lock_timer = maxf(attack_lock_timer, 0.08)
+	_begin_attack_lock(maxf(attack_lock_timer, 0.08))
 	_play_blink_trail(mine, global_position)
 
 ## A foe hit the decoy (RioDecoy): it bursts and knocks whoever stands at it up.
@@ -756,7 +752,7 @@ func _clear_decoy() -> void:
 func _flurry_start() -> void:
 	_reset_combo()
 	_clear_flurry()
-	attack_lock_timer = 0.3
+	_begin_attack_lock(0.3)
 	# The cast pose plays at the row's adopted speed (D39): the strike drawing at OVERDRIVE_POSE_STRIKE.
 	_play_move_sprite_pose(&"infinity_overdrive", -1, -1, OVERDRIVE_POSE_STRIKE + 0.121, -1, -1, OVERDRIVE_POSE_STRIKE)
 	_play_attack_windup()
@@ -850,7 +846,7 @@ func _start_flurry() -> void:
 		else:
 			sword.expire()
 	flurry_swords.clear()
-	attack_lock_timer = FLURRY_GAP * cuts.size() + 0.2
+	_begin_attack_lock(FLURRY_GAP * cuts.size() + 0.2)
 	for index in cuts.size():
 		var sword := cuts[index]
 		if not is_instance_valid(sword) or not sword.has_target():

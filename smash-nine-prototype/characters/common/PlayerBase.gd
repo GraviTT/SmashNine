@@ -33,6 +33,8 @@ const FRICTION := 5200.0 * GAME_SCALE.MOVE
 const COYOTE_TIME := 0.1
 const JUMP_BUFFER := 0.12
 const ATTACK_BUFFER := 0.11
+const SKILL_BUFFER := 0.10
+const SKILL_BUTTONS: Array[StringName] = [&"skill_1", &"skill_2", &"skill_3", &"ultimate"]
 const JUMP_CUT_MULTIPLIER := 0.42
 const FALL_GRAVITY_MULTIPLIER := 1.18
 const MAX_FALL_SPEED := 980.0 * GAME_SCALE.JUMP_SPEED
@@ -63,6 +65,7 @@ const DROP_TAP_WINDOW := 0.28
 const DROP_THROUGH_TIME := 0.32
 const DROP_THROUGH_SPEED := 240.0 * GAME_SCALE.JUMP_SPEED
 const GUARD_PARRY_WINDOW := 0.1
+const GUARD_HALF_ANGLE := deg_to_rad(70.0)
 const GUARD_RECOVERY := 0.26
 const GUARD_DECAY_TIME := 5.0
 const GUARD_START_REDUCTION := 0.75
@@ -284,6 +287,7 @@ var move_input := 0.0
 var coyote_timer := 0.0
 var jump_buffer_timer := 0.0
 var attack_buffer_timer := 0.0
+var _buffered_attack := &"basic_attack"
 var attack_lock_timer := 0.0
 ## What a watcher can see of the current swing, the way a player reads the wind-up pose (bots
 ## guard from it; Codex QA-14 round 2 / debate D3): swings started so far, time since this one
@@ -302,6 +306,8 @@ var hitstun_timer := 0.0
 var status_stun_timer := 0.0
 var hitstop_timer := 0.0
 var current_attack_started_airborne := false
+## Only an aerial J gets shorter recovery. Skills can use the same attack helper.
+var _air_basic_serial := -1
 var was_on_floor_last_frame := false
 var movement_freeze_timer := 0.0
 var movement_freeze_position := Vector2.ZERO
@@ -311,7 +317,7 @@ var _grab_holder: Node
 var pin_hold_timer := 0.0
 var pin_hold_position := Vector2.ZERO
 var _pin_token: Node
-var last_yuki_activation_hit := -1
+var _yuki_bursts: Dictionary[int, int] = {}
 var control_slow_timer := 0.0
 var control_jump_slow_timer := 0.0
 var action_locked_until_land := false
@@ -371,6 +377,8 @@ var last_attack: Node
 @onready var attack_scene := preload("res://scripts/Attack.gd")
 @onready var projectile_scene := preload("res://scripts/Projectile.gd")
 var guard_visual: Line2D
+var guard_sprite: AnimatedSprite2D
+var _parry_flash: CanvasItem
 var status_icon: Sprite2D
 var status_icon_kind := ""
 var status_icon_phase := 0.0
@@ -504,6 +512,11 @@ func apply_upgrade(card: Dictionary) -> void:
 	_update_visuals()
 	_play_float_text("%s!" % tr(str(card.get("title", card.id))).to_upper(), Color(0.6, 0.9, 1.0))
 
+## A 50 ms lock ends on the third 60 Hz tick, including when subtraction
+## leaves a tiny positive remainder. Use the same boundary for its buffer.
+func _tick_lock(remaining: float, delta: float) -> float:
+	return 0.0 if remaining <= delta + 0.000001 else remaining - delta
+
 func _physics_process(delta: float) -> void:
 	if is_defeated or not is_realm_active:
 		return
@@ -515,18 +528,18 @@ func _physics_process(delta: float) -> void:
 		return
 	_update_status_icon(delta)
 	landing_motion_timer = maxf(landing_motion_timer - delta, 0.0)
-	attack_lock_timer = maxf(attack_lock_timer - delta, 0.0)
+	attack_lock_timer = _tick_lock(attack_lock_timer, delta)
 	if attack_lock_timer > 0.0:
 		attack_elapsed += delta
 	else:
 		attack_elapsed = 0.0
 		attack_startup = 0.0
+		_air_basic_serial = -1
 	_update_match_timers(delta)
 	control_slow_timer = maxf(control_slow_timer - delta, 0.0)
 	control_jump_slow_timer = maxf(control_jump_slow_timer - delta, 0.0)
-	guard_recovery_timer = maxf(guard_recovery_timer - delta, 0.0)
+	guard_recovery_timer = _tick_lock(guard_recovery_timer, delta)
 	_update_guard_state(delta)
-	attack_buffer_timer = maxf(attack_buffer_timer - delta, 0.0)
 	down_tap_timer = maxf(down_tap_timer - delta, 0.0)
 	_update_drop_through(delta)
 	movement_freeze_timer = maxf(movement_freeze_timer - delta, 0.0)
@@ -541,7 +554,7 @@ func _physics_process(delta: float) -> void:
 	if was_skill_dashing and skill_dash_timer <= 0.0:
 		_end_skill_dash()
 	character_physics_process(delta)
-	hitstun_timer = maxf(hitstun_timer - delta, 0.0)
+	hitstun_timer = _tick_lock(hitstun_timer, delta)
 	if hitstun_timer > 0.0:
 		move_input = 0.0
 	elif is_dummy:
@@ -550,7 +563,7 @@ func _physics_process(delta: float) -> void:
 		_read_human_input(delta)
 	else:
 		_read_ai_input(delta)
-	_try_buffered_attack()
+	_try_buffered_attack(delta)
 	_apply_movement(delta)
 	_handle_landing_state()
 	_update_character_sprite()
@@ -616,8 +629,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_released("guard"):
 		_stop_guard(true)
 		return
-	if hitstun_timer > 0.0:
-		return
 	if event.is_action_pressed("guard") and not event.is_echo():
 		# In the air the guard key is free (a guard needs the floor): Air Dash takes it (D54).
 		if is_on_floor():
@@ -625,30 +636,49 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			try_air_dash()
 		return
-	if is_guarding or guard_recovery_timer > 0.0:
+	if is_guarding:
+		return
+	for button in SKILL_BUTTONS:
+		if event.is_action_pressed(button):
+			_request_skill(button)
+			return
+	if hitstun_timer > 0.0 or guard_recovery_timer > 0.0:
 		return
 	if event.is_action_pressed("move_down") and not event.is_echo():
 		_handle_down_tap()
 	if event.is_action_pressed("basic_attack"):
+		_buffered_attack = &"basic_attack"
+		attack_buffer_timer = 0.0
 		if _can_start_attack():
 			basic_attack()
 		else:
 			attack_buffer_timer = ATTACK_BUFFER
-	if event.is_action_pressed("skill_1"):
-		skill_one()
-	if event.is_action_pressed("skill_2"):
-		press_skill_two()
-	if event.is_action_pressed("skill_3"):
-		press_skill_three()
-	if event.is_action_pressed("ultimate"):
-		ultimate()
+
+## One pending button, newest press wins. A legal follow-up (e.g. Frey's
+## second L) still cancels recovery immediately and consumes the press.
+func _request_skill(button: StringName) -> void:
+	attack_buffer_timer = 0.0
+	if _can_start_attack():
+		_press_attack(button)
+	elif hitstun_timer > 0.0 or guard_recovery_timer > 0.0 or not _try_followup(button):
+		_buffered_attack = button
+		attack_buffer_timer = SKILL_BUFFER
+
+func _press_attack(button: StringName) -> void:
+	match button:
+		&"basic_attack": basic_attack()
+		&"skill_1": skill_one()
+		&"skill_2": press_skill_two()
+		&"skill_3": press_skill_three()
+		&"ultimate": ultimate()
 
 func _read_human_input(delta: float) -> void:
 	if hitstun_timer > 0.0:
 		move_input = 0.0
 		return
+	if not is_guarding and Input.is_action_pressed("guard"):
+		_try_start_guard(false)
 	if is_guarding:
-		_update_guard_direction_from_input()
 		move_input = 0.0
 		jump_buffer_timer = 0.0
 		return
@@ -657,8 +687,7 @@ func _read_human_input(delta: float) -> void:
 		jump_buffer_timer = 0.0
 		return
 	move_input = Input.get_axis("move_left", "move_right")
-	# Jump is its own action since the gamepad (2026-11-26): W and Up are bound to it and to
-	# move_up both, as before; a stick pushed a little up aims without jumping.
+	# Space jumps. PadInput also sends jump for A, D-pad up and full stick tilt.
 	if Input.is_action_just_pressed("jump"):
 		jump_buffer_timer = JUMP_BUFFER
 	else:
@@ -669,14 +698,14 @@ func _read_human_input(delta: float) -> void:
 func _read_ai_input(delta: float) -> void:
 	ai_controller.update(self, delta)
 
-func _try_start_guard() -> void:
-	if not is_on_floor() or attack_lock_timer > 0.0 or guard_recovery_timer > 0.0:
+func _try_start_guard(fresh_press := true) -> void:
+	if is_guarding or hitstun_timer > 0.0 or not is_on_floor() or attack_lock_timer > 0.0 or guard_recovery_timer > 0.0:
 		return
 	if movement_freeze_timer > 0.0 or skill_dash_timer > 0.0 or action_locked_until_land:
 		return
 	is_guarding = true
 	guard_duration = 0.0
-	guard_parry_timer = GUARD_PARRY_WINDOW
+	guard_parry_timer = GUARD_PARRY_WINDOW if fresh_press else 0.0
 	guard_recovery_waived = false
 	velocity.x = 0.0
 	jump_buffer_timer = 0.0
@@ -687,14 +716,10 @@ func _try_start_guard() -> void:
 func _stop_guard(use_recovery: bool) -> void:
 	if not is_guarding:
 		return
-	is_guarding = false
-	guard_parry_timer = 0.0
-	guard_duration = 0.0
-	if use_recovery and not guard_recovery_waived:
-		guard_recovery_timer = maxf(guard_recovery_timer, GUARD_RECOVERY)
-	guard_recovery_waived = false
-	if is_instance_valid(guard_visual):
-		guard_visual.visible = false
+	var recover := use_recovery and not guard_recovery_waived
+	_reset_guard_state()
+	if recover:
+		guard_recovery_timer = GUARD_RECOVERY
 
 func _reset_guard_state() -> void:
 	is_guarding = false
@@ -703,8 +728,15 @@ func _reset_guard_state() -> void:
 	guard_recovery_timer = 0.0
 	guard_recovery_waived = false
 	if is_instance_valid(guard_visual):
-		guard_visual.visible = false
 		guard_visual.scale = Vector2.ONE
+	if is_instance_valid(_parry_flash):
+		_parry_flash.hide()
+		_parry_flash.queue_free()
+		_parry_flash = null
+	# A release can arrive during hitstop, before the next physics or sprite tick.
+	_update_guard_visual()
+	if is_instance_valid(character_sprite) and character_sprite.animation == _get_sprite_animation_name(&"shield"):
+		_update_character_sprite()
 
 func _update_guard_state(delta: float) -> void:
 	if not is_guarding:
@@ -713,7 +745,9 @@ func _update_guard_state(delta: float) -> void:
 		_stop_guard(true)
 		return
 	guard_duration += delta
-	guard_parry_timer = maxf(guard_parry_timer - delta, 0.0)
+	guard_parry_timer = _tick_lock(guard_parry_timer, delta)
+	if is_human and hitstun_timer <= 0.0:
+		_update_guard_direction_from_input()
 	_update_guard_visual()
 
 func _update_guard_direction_from_input() -> void:
@@ -726,9 +760,9 @@ func _update_guard_direction_from_input() -> void:
 		direction = ai_controller.guard_aim
 	if direction.length() < 0.2:
 		direction = Vector2(facing, 0.0)
-	guard_direction = _to_cardinal_direction(direction)
-	if absf(guard_direction.x) > 0.0:
-		facing = signi(int(guard_direction.x))
+	guard_direction = direction.normalized()
+	if absf(guard_direction.x) > 0.2:
+		facing = 1 if guard_direction.x > 0.0 else -1
 
 func _to_cardinal_direction(direction: Vector2) -> Vector2:
 	if absf(direction.x) >= absf(direction.y):
@@ -743,49 +777,34 @@ func _create_guard_visual() -> void:
 	guard_visual.antialiased = true
 	guard_visual.visible = false
 	add_child(guard_visual)
-	var guard_art := EFFECT_STRIPS.spawn(self, "guard_bubble", GUARD_ART_CENTRE + Vector2.RIGHT * GUARD_ART_FORWARD, Vector2.ONE, false, 5, Color.WHITE, true)
-	if guard_art != null:
-		guard_art.pause()
-		guard_art.frame = 0
-		guard_art.visible = false
+	guard_sprite = EFFECT_STRIPS.spawn(self, "guard_bubble", GUARD_ART_CENTRE + Vector2.RIGHT * GUARD_ART_FORWARD, Vector2.ONE, false, 5, Color.WHITE, true)
+	if guard_sprite != null:
+		guard_sprite.pause()
+		guard_sprite.frame = 0
+		guard_sprite.visible = false
 
 func _update_guard_visual() -> void:
-	if not is_instance_valid(guard_visual):
-		return
-	var guard_art := get_node_or_null("Vfx_guard_bubble") as AnimatedSprite2D
-	guard_visual.visible = is_guarding and guard_art == null
-	if guard_art != null:
-		guard_art.visible = is_guarding
-	if not is_guarding:
+	var has_art := is_instance_valid(guard_sprite)
+	if has_art:
+		guard_sprite.visible = is_guarding
+	if is_instance_valid(guard_visual):
+		guard_visual.visible = is_guarding and not has_art
+	if not is_guarding or not is_instance_valid(guard_visual):
 		return
 	var reduction := _get_guard_reduction()
-	if guard_art != null:
-		guard_art.position = GUARD_ART_CENTRE + guard_direction * GUARD_ART_FORWARD
-		guard_art.modulate = Color(1, 1, 1, 0.48 + reduction * 0.52)
-		guard_art.frame = 2 if guard_parry_timer > 0.0 else (1 if guard_visual.scale.x > 1.05 else 0)
-		if guard_direction == Vector2.RIGHT:
-			guard_art.rotation = 0.0
-		elif guard_direction == Vector2.LEFT:
-			guard_art.rotation = PI
-		elif guard_direction == Vector2.UP:
-			guard_art.rotation = -PI * 0.5
-		else:
-			guard_art.rotation = PI * 0.5
+	if has_art:
+		guard_sprite.position = GUARD_ART_CENTRE + guard_direction * GUARD_ART_FORWARD
+		guard_sprite.modulate = Color(1, 1, 1, 0.48 + reduction * 0.52)
+		guard_sprite.frame = 2 if guard_parry_timer > 0.0 else (1 if guard_visual.scale.x > 1.05 else 0)
+		guard_sprite.rotation = guard_direction.angle()
+		return
 	guard_visual.default_color = Color(0.35, 0.88, 1.0, 0.28 + reduction * 0.62)
 	guard_visual.width = 3.5 + reduction * 4.0
-	var start_angle := -70.0
-	if guard_direction == Vector2.RIGHT:
-		start_angle = -70.0
-	elif guard_direction == Vector2.LEFT:
-		start_angle = 110.0
-	elif guard_direction == Vector2.UP:
-		start_angle = 200.0
-	else:
-		start_angle = 20.0
+	var start_angle := guard_direction.angle() - GUARD_HALF_ANGLE
 	# The plain arc (F2 prototype art) wraps the same centre as the art, clear of the body.
 	var arc_points := PackedVector2Array()
 	for index in 9:
-		var angle := deg_to_rad(start_angle + 140.0 * float(index) / 8.0)
+		var angle := start_angle + 2.0 * GUARD_HALF_ANGLE * float(index) / 8.0
 		arc_points.append(GUARD_ART_CENTRE + Vector2(cos(angle) * 52.0, sin(angle) * 56.0))
 	guard_visual.points = arc_points
 
@@ -930,16 +949,16 @@ func basic_attack() -> void:
 		return
 	var attack_dir := _get_attack_direction()
 	var attack_type := _get_basic_attack_type(attack_dir)
+	var previous_serial := attack_serial
 	perform_basic_attack(attack_type, attack_dir)
 	AUDIO.basic(self, attack_type)
 	if attack_lock_timer > 0.0:
+		if current_attack_started_airborne and attack_serial != previous_serial:
+			_air_basic_serial = attack_serial
 		count_move("j")
 
 func skill_one() -> void:
-	if try_skill_one_followup():
-		count_move("k2")
-		return
-	if not _can_start_attack():
+	if _try_followup(&"skill_1") or not _can_start_attack():
 		return
 	var mark := _move_mark()
 	AUDIO.begin_action(self)
@@ -969,27 +988,43 @@ func skill_three() -> void:
 ## L and U as buttons: the follow-up while one is open, else the skill. Players and bots press
 ## them the same way.
 func press_skill_two() -> void:
-	if try_skill_two_followup():
-		count_move("l2")
-		return
-	skill_two()
+	if not _try_followup(&"skill_2"):
+		skill_two()
 
 func press_skill_three() -> void:
-	if try_skill_three_followup():
-		count_move("u2")
-		return
-	skill_three()
+	if not _try_followup(&"skill_3"):
+		skill_three()
+
+func _try_followup(button: StringName) -> bool:
+	match button:
+		&"skill_1":
+			if not try_skill_one_followup():
+				return false
+			count_move("k2")
+		&"skill_2":
+			if not try_skill_two_followup():
+				return false
+			count_move("l2")
+		&"skill_3":
+			if not try_skill_three_followup():
+				return false
+			count_move("u2")
+		&"ultimate":
+			ultimate_followup_started = false
+			if not try_ultimate_followup():
+				return false
+			if ultimate_followup_started:
+				ultimate_armor_timer = ULTIMATE_ARMOR_TIME
+				AUDIO.ultimate_started(self, true)
+				count_move("i2")
+		_:
+			return false
+	_air_basic_serial = -1
+	return true
 
 func ultimate() -> void:
 	# Follow-up presses (Nova's slingshot stages, Luna's heart laser) are part of the same ultimate.
-	ultimate_followup_started = false
-	if try_ultimate_followup():
-		if ultimate_followup_started:
-			ultimate_armor_timer = ULTIMATE_ARMOR_TIME
-			AUDIO.ultimate_started(self, true)
-			count_move("i2")
-		return
-	if not _can_start_attack() or not is_ultimate_ready():
+	if _try_followup(&"ultimate") or not _can_start_attack() or not is_ultimate_ready():
 		return
 	ultimate_cooldown_timer = ultimate_cooldown()
 	_clear_ultimate_hits() # Practice can refill the cooldown before the window closes.
@@ -1300,12 +1335,14 @@ func _can_start_attack() -> bool:
 		and not is_guarding \
 		and not action_locked_until_land
 
-func _try_buffered_attack() -> void:
+func _try_buffered_attack(delta: float) -> void:
 	if attack_buffer_timer <= 0.0 or not is_human:
 		return
-	if _can_start_attack():
+	if attack_buffer_timer + 0.000001 >= delta and _can_start_attack():
 		attack_buffer_timer = 0.0
-		basic_attack()
+		_press_attack(_buffered_attack)
+	else:
+		attack_buffer_timer = _tick_lock(attack_buffer_timer, delta)
 
 func _get_attack_direction() -> Vector2:
 	var x := Input.get_axis("move_left", "move_right") if is_human else float(facing)
@@ -1344,12 +1381,18 @@ func _dir_size(direction: Vector2, base_size: Vector2) -> Vector2:
 		return Vector2(base_size.y, base_size.x)
 	return base_size
 
-## pose: frames of the attack row this move plays (first, last), or (-1, -1) for the whole row.
-func _start_attack(startup: float, recovery: float, action: Callable, pose := Vector2i(-1, -1), move_row := &"", move_pose := Vector2i(-1, -1)) -> void:
-	attack_lock_timer = startup + recovery
+## Both ordinary attacks and custom casts supersede a pending wind-up.
+## Changing the recovery of the same move keeps its serial.
+func _begin_attack_lock(duration: float, startup := 0.0) -> void:
+	attack_lock_timer = duration
 	attack_serial += 1
 	attack_elapsed = 0.0
 	attack_startup = startup
+	current_attack_started_airborne = not is_on_floor()
+
+## pose: frames of the attack row this move plays (first, last), or (-1, -1) for the whole row.
+func _start_attack(startup: float, recovery: float, action: Callable, pose := Vector2i(-1, -1), move_row := &"", move_pose := Vector2i(-1, -1)) -> void:
+	_begin_attack_lock(startup + recovery, startup)
 	if move_row != &"":
 		_play_move_sprite_pose(move_row, pose.x, pose.y, startup + recovery, move_pose.x, move_pose.y, startup)
 	elif pose.x >= 0:
@@ -1357,7 +1400,6 @@ func _start_attack(startup: float, recovery: float, action: Callable, pose := Ve
 	else:
 		_play_sprite_action(&"attack", startup + recovery)
 	var attack_facing := facing
-	current_attack_started_airborne = not is_on_floor()
 	_play_attack_windup()
 	if not await _wait_action(startup) or hitstun_timer > 0.0:
 		return
@@ -1369,13 +1411,17 @@ func _start_attack(startup: float, recovery: float, action: Callable, pose := Ve
 ## swing never fires at the new position (CODEX-ANALYST-01).
 func _wait_action(seconds: float) -> bool:
 	var epoch := action_epoch
+	var serial := attack_serial
 	# Counted in physics ticks like hitstun and the attack lock: an idle-frame timer fired late at a
 	# low frame rate (web), so start-ups ran long and Luna's echo blooms missed.
 	await get_tree().create_timer(seconds, true, true).timeout
-	return epoch == action_epoch and not is_defeated
+	return epoch == action_epoch and serial == attack_serial and not is_defeated
 
 func cancel_pending_actions() -> void:
 	action_epoch += 1
+	_air_basic_serial = -1
+	attack_buffer_timer = 0.0
+	_stop_guard(false)
 
 func _play_attack_windup() -> void:
 	var tween := create_tween()
@@ -1405,13 +1451,15 @@ func _handle_landing_state() -> void:
 		attack_lock_timer = 0.0
 		if not own_landing_art:
 			_spawn_landing_puff()
-	if landed and current_attack_started_airborne and attack_lock_timer > AIR_ATTACK_LANDING_RECOVERY:
+	if landed and _air_basic_serial == attack_serial and current_attack_started_airborne and attack_lock_timer > AIR_ATTACK_LANDING_RECOVERY:
 		attack_lock_timer = AIR_ATTACK_LANDING_RECOVERY
 		current_attack_started_airborne = false
 		if not own_landing_art:
 			_spawn_landing_puff()
 	if is_on_floor() and attack_lock_timer <= 0.0:
 		current_attack_started_airborne = false
+	if landed and is_human and Input.is_action_pressed("guard"):
+		_try_start_guard(false)
 	air_time = 0.0 if is_on_floor() else air_time + get_physics_process_delta_time()
 	air_top_y = global_position.y if is_on_floor() else minf(air_top_y, global_position.y)
 	was_on_floor_last_frame = is_on_floor()
@@ -1593,9 +1641,13 @@ func _spawn_projectile(size: Vector2, damage: float, knockback: float, direction
 	return projectile
 
 func apply_hit(attacker: Node, damage: float, base_knockback: float, direction: Vector2, damage_type := DAMAGE_NORMAL) -> bool:
+	return apply_incoming_hit(attacker, damage, base_knockback, direction, damage_type, Vector2.ZERO)
+
+func apply_incoming_hit(attacker: Node, damage: float, base_knockback: float, direction: Vector2, damage_type: String, travel: Vector2, stun_duration := 0.0) -> bool:
+	last_hit_absorbed = false
 	if is_defeated or is_invulnerable():
 		return false
-	var guard_result := _get_guard_result(attacker, direction)
+	var guard_result := _get_guard_result(attacker, direction, travel)
 	if guard_result == GUARD_PARRY:
 		_perform_parry(attacker)
 		return false
@@ -1631,9 +1683,9 @@ func apply_hit(attacker: Node, damage: float, base_knockback: float, direction: 
 		knockback_velocity.y = 0.0
 	knockback_velocity += hit_direction * final_knockback * GAME_SCALE.KNOCKBACK
 	current_knockback_decay = _get_knockback_decay(final_knockback, was_grounded)
-	hitstun_timer = _get_hitstun(final_knockback, was_grounded)
+	var stun := _get_hitstun(final_knockback, was_grounded)
+	hitstun_timer = maxf(hitstun_timer, stun * 0.45 if guard_result == GUARD_BLOCK else stun)
 	if guard_result == GUARD_BLOCK:
-		hitstun_timer *= 0.45
 		guard_recovery_waived = false
 		_play_guard_block_effect()
 	else:
@@ -1648,6 +1700,8 @@ func apply_hit(attacker: Node, damage: float, base_knockback: float, direction: 
 	character_on_hit()
 	_play_hit_feedback(final_damage, hit_direction, final_knockback)
 	_spawn_hit_effect(global_position + Vector2(0, -34), final_damage, final_knockback, attacker)
+	if stun_duration > 0.0:
+		_apply_extra_stun(stun_duration * 0.3 if guard_result == GUARD_BLOCK else stun_duration)
 	hp_changed.emit(self)
 	_update_visuals()
 	if hp <= 0.0:
@@ -1716,6 +1770,7 @@ func _play_armor_flash() -> void:
 	tween.tween_property(character_sprite, "self_modulate", Color.WHITE, 0.14)
 
 func apply_forced_launch_hit(attacker: Node, damage: float, launch_velocity: Vector2, hitstun_duration: float, effect_knockback: float, direction: Vector2, damage_type := DAMAGE_NORMAL) -> bool:
+	last_hit_absorbed = false
 	if is_defeated or is_invulnerable():
 		return false
 	var guard_result := _get_guard_result(attacker, direction)
@@ -1752,9 +1807,9 @@ func apply_forced_launch_hit(attacker: Node, damage: float, launch_velocity: Vec
 		knockback_velocity.y = 0.0
 	knockback_velocity += applied_launch / weight * GAME_SCALE.KNOCKBACK
 	current_knockback_decay = KNOCKBACK_GROUND_DECAY if guard_result == GUARD_BLOCK else KNOCKBACK_AIR_DECAY
-	hitstun_timer = clampf(hitstun_duration, HITSTUN_MIN, HITSTUN_MAX)
+	var stun := clampf(hitstun_duration, HITSTUN_MIN, HITSTUN_MAX)
+	hitstun_timer = maxf(hitstun_timer, stun * 0.45 if guard_result == GUARD_BLOCK else stun)
 	if guard_result == GUARD_BLOCK:
-		hitstun_timer *= 0.45
 		guard_recovery_waived = false
 		_play_guard_block_effect()
 	else:
@@ -1777,18 +1832,14 @@ func apply_forced_launch_hit(attacker: Node, damage: float, launch_velocity: Vec
 	return true
 
 func apply_stun_hit(attacker: Node, damage: float, base_knockback: float, direction: Vector2, stun_duration: float, damage_type := DAMAGE_NORMAL) -> bool:
-	var guard_result := _get_guard_result(attacker, direction)
-	if not apply_hit(attacker, damage, base_knockback, direction, damage_type):
-		return false
-	if last_hit_absorbed:
-		return true
-	var final_stun := stun_duration * 0.3 if guard_result == GUARD_BLOCK else stun_duration
+	return apply_incoming_hit(attacker, damage, base_knockback, direction, damage_type, Vector2.ZERO, stun_duration)
+
+func _apply_extra_stun(final_stun: float) -> void:
 	hitstun_timer = maxf(hitstun_timer, final_stun)
 	if sprite_action == &"hurt" and _has_motion_row(&"hurt", true):
 		sprite_action_timer = hitstun_timer
 		hurt_motion_duration = hitstun_timer
 	_play_stun_effect(final_stun)
-	return true
 
 func apply_control_pull(center: Vector2, strength: float, delta: float, slow_duration: float, slow_jump := false) -> void:
 	if is_defeated or is_invulnerable():
@@ -2060,32 +2111,32 @@ func _create_gravity_marks() -> void:
 	gravity_marks.add_child(ring)
 
 func apply_yuki_seal_burst(attacker: Node, activation_id: int, damage: float, knockback: float, direction: Vector2) -> bool:
-	if last_yuki_activation_hit == activation_id:
+	if not HIT_CONTEXT.accept_yuki_burst(_yuki_bursts, attacker, activation_id):
 		return false
-	last_yuki_activation_hit = activation_id
 	return apply_hit(attacker, damage, knockback, direction)
 
 func _play_stun_effect(stun_duration: float) -> void:
 	status_stun_timer = maxf(status_stun_timer, stun_duration)
 	_update_status_icon(0.0)
 
-func _get_guard_result(attacker: Node, attack_direction: Vector2) -> int:
+func _get_guard_result(attacker: Node, attack_direction: Vector2, travel := Vector2.ZERO) -> int:
 	if not is_guarding or not is_on_floor():
 		return GUARD_NONE
-	var source_direction := Vector2.ZERO
-	if is_instance_valid(attacker) and attacker is Node2D:
-		source_direction = attacker.global_position - global_position
-	if source_direction.length() < 4.0:
-		source_direction = -attack_direction
+	var source_direction := -travel
+	if travel.is_zero_approx():
+		if is_instance_valid(attacker) and attacker is Node2D:
+			source_direction = attacker.global_position - global_position
+		if source_direction.length() < 4.0:
+			source_direction = -attack_direction
 	if source_direction.length() < 0.01:
 		return GUARD_NONE
-	if guard_direction != _to_cardinal_direction(source_direction):
+	if guard_direction.dot(source_direction.normalized()) < cos(GUARD_HALF_ANGLE) - 0.000001:
 		return GUARD_NONE
 	return GUARD_PARRY if guard_parry_timer > 0.0 else GUARD_BLOCK
 
 func _perform_parry(attacker: Node) -> void:
 	AUDIO.sound(self, "parry")
-	guard_parry_timer = GUARD_PARRY_WINDOW
+	guard_parry_timer = 0.0
 	guard_recovery_timer = 0.0
 	guard_recovery_waived = true
 	attack_lock_timer = 0.0
@@ -2112,8 +2163,10 @@ func _play_guard_block_effect() -> void:
 
 func _play_parry_effect() -> void:
 	# The parry ring and glint (CODEX-ART-20); the yellow square only without the art.
-	if EFFECT_STRIPS.spawn(get_parent(), "parry_flash", global_position + Vector2(0, -32), Vector2.ONE, false, 5) == null:
+	_parry_flash = EFFECT_STRIPS.spawn(get_parent(), "parry_flash", global_position + Vector2(0, -32), Vector2.ONE, false, 5)
+	if _parry_flash == null:
 		var flash := ColorRect.new()
+		_parry_flash = flash
 		flash.size = Vector2(92, 92)
 		flash.position = global_position - Vector2(46, 78)
 		flash.pivot_offset = flash.size * 0.5
@@ -2477,8 +2530,7 @@ func try_air_dash() -> bool:
 	velocity = Vector2.ZERO
 	skill_dash_velocity = Vector2(facing, 0.0) * AIR_DASH_SPEED
 	skill_dash_timer = AIR_DASH_TIME
-	attack_lock_timer = maxf(attack_lock_timer, AIR_DASH_TIME)
-	current_attack_started_airborne = true
+	_begin_attack_lock(maxf(attack_lock_timer, AIR_DASH_TIME))
 	count_move("air_dash")
 	AUDIO.sound(self, "dash")
 	# Until the card has art of its own: the air-jump puff where the dash began and a line along its

@@ -19,7 +19,7 @@ func _on_body_entered(body: Node) -> void:
 	if body == source or hit_targets.has(body) or not body.has_method("apply_hit"):
 		return
 	hit_targets.append(body)
-	var landed = body.apply_hit(source, damage, knockback, direction, damage_type)
+	var landed: Variant = HIT_CONTEXT.projectile_hit(body, source, damage, knockback, direction, damage_type)
 	if landed != false and source.has_method("on_star_hit"):
 		source.on_star_hit(body, self)
 	if big:

@@ -142,7 +142,7 @@ func _on_body_entered(body: Node) -> void:
 		return
 	if body.has_method("is_invulnerable") and body.is_invulnerable():
 		return
-	var landed = body.apply_hit(source, damage, knockback, direction, damage_type)
+	var landed: Variant = HIT_CONTEXT.projectile_hit(body, source, damage, knockback, direction, damage_type)
 	if landed == false:
 		# Parried or not taken: the sword breaks.
 		expire()

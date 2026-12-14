@@ -77,9 +77,10 @@ const KITS := {
 const QUICK_START_KEYS := 9
 const CONTROLS := [
 	["A / D  or  Left / Right", "Move / aim attacks"],
-	["W  or  Up", "Jump (air jumps available)"],
+	["W  or  Up", "Aim up without jumping"],
+	["Space", "Jump (air jumps available)"],
 	["S, S  or  Down, Down", "Drop through a thin platform"],
-	["Space", "Guard / tap just before a hit to parry"],
+	["Shift", "Guard / tap just before a hit to parry"],
 	["J  + direction", "Basic attack (ground and air variants)"],
 	["K / L / U", "Character skills (U: third skill)"], ["I", "Ultimate (30 second cooldown)"],
 	["Q", "Use the portal under your feet"], ["1 / 2 / 3", "Pick a soul card when offered"],
@@ -91,7 +92,7 @@ const CONTROLS := [
 	["H", "Spawn / remove a training dummy"], ["F3 / F4", "Debug panel / live bot panel"]
 ]
 ## The keyboard table's first rows are the match's keys; the rest are menus and tools.
-const CONTROLS_IN_MATCH := 9
+const CONTROLS_IN_MATCH := 10
 ## The gamepad's table (the gamepad report's section 1, Xbox names), on the controls screen's second
 ## tab: each row the buttons (badges, PadBadges; DPAD is the cross, a word is written) over what they
 ## do. The keyboard rows' words are reused where the action is the same.
@@ -760,7 +761,7 @@ func show_controls() -> void:
 	var rows: Array = CONTROLS if keys_tab else PAD_CONTROLS
 	# The keyboard's table in two groups, each on its sheet under its name; the pad's in two halves.
 	var split := CONTROLS_IN_MATCH if keys_tab else ceili(rows.size() / 2.0)
-	var pitch := 56.0 if keys_tab else 66.0
+	var pitch := 51.0 if keys_tab else 66.0
 	var top := 142.0 if keys_tab else 112.0
 	for column in 2:
 		var count := split if column == 0 else rows.size() - split

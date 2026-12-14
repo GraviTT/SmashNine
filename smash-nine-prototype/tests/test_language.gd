@@ -275,7 +275,7 @@ func _check_data_keys() -> void:
 	for row: Array in MENU.CONTROLS:
 		for text: String in row:
 			# Key glyphs such as J, K / L and 1 / 2 / 3 intentionally stay unchanged.
-			if text.length() > 8 or text == "Space":
+			if text.length() > 8 or text in ["Space", "Shift"]:
 				_check(keys.has(text), "Control string missing: " + text)
 	for data: Dictionary in REGISTRY.get_characters().values():
 		for field in ["name", "role", "ultimate_name"]:

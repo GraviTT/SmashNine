@@ -389,7 +389,7 @@ func _fire_orb() -> void:
 	orb.dress(ORB_SIZE.x * GAME_SCALE.COMBAT * 0.5)
 
 ## The orb's burst at `at` (NovaOrb): it hurts and starts the pull.
-func orb_burst_at(at: Vector2) -> void:
+func orb_burst_at(at: Vector2, travel := Vector2.ZERO) -> void:
 	if is_defeated or not is_instance_valid(get_parent()):
 		return
 	var radius := ORB_BURST_RADIUS * GAME_SCALE.COMBAT
@@ -398,7 +398,8 @@ func orb_burst_at(at: Vector2) -> void:
 	orb_pull_targets.clear()
 	for target in _foes_near(at, radius):
 		var inward: Vector2 = (at - (target as Node2D).global_position).normalized()
-		if target.apply_hit(self, ORB_DAMAGE, 60.0, inward) != false:
+		# The pull points into the burst. Guard the incoming shot, even if Nova crossed over.
+		if HIT_CONTEXT.projectile_hit(target, self, ORB_DAMAGE, 60.0, travel, DAMAGE_NORMAL, inward) != false:
 			orb_pull_targets.append(target)
 			_watch_relocation(target, _drop_target)
 	orb_pull_centre = at
@@ -484,7 +485,7 @@ func on_beam_hit(body: Node, direction: Vector2) -> void:
 		_play_impact_flash((body as Node2D).global_position + GAME_SCALE.BODY_CENTRE, 34.0, Color(0.74, 0.5, 1.0, 0.8))
 		_play_beam_pull_pose(0.3)
 		return
-	if body.apply_hit(self, BEAM_DAMAGE, 0.0, -direction) != false:
+	if HIT_CONTEXT.projectile_hit(body, self, BEAM_DAMAGE, 0.0, direction, DAMAGE_NORMAL, -direction) != false and body.get("last_hit_absorbed") != true:
 		beam_target = body
 		_watch_relocation(body, _drop_target)
 		beam_pull_timer = BEAM_PULL_TIME
@@ -500,12 +501,15 @@ func _update_beam_pull(delta: float) -> void:
 	if beam_pull_timer <= 0.0:
 		return
 	beam_pull_timer = maxf(beam_pull_timer - delta, 0.0)
-	if not _is_local_target(beam_target):
+	# The fighter can gain armor after contact. Monsters have no armor timer.
+	if not _is_local_target(beam_target) or beam_target.get("ultimate_armor_timer"):
 		_end_beam_pull()
 		return
 	var spot := global_position + Vector2(facing * BEAM_HOLD_OFFSET * GAME_SCALE.COMBAT, 0.0)
 	var arrived := (beam_target as Node2D).global_position.distance_to(spot) < 30.0
-	_drag(beam_target, spot, BEAM_PULL_SPEED, delta)
+	if not _drag(beam_target, spot, BEAM_PULL_SPEED, delta):
+		_end_beam_pull()
+		return
 	_update_beam_wrap(beam_target as Node2D)
 	if arrived or beam_pull_timer <= 0.0:
 		_stack(beam_target)
@@ -594,13 +598,14 @@ func _sphere_start() -> void:
 	sphere_active = true
 	sphere_timer = ULTIMATE_SPHERE_TIME
 	sphere_falling = false
-	attack_lock_timer = maxf(attack_lock_timer, 0.16)
+	_begin_attack_lock(maxf(attack_lock_timer, 0.16))
 	# The sphere appears at once; only the body's cast pose is longer, so its drawings play at the
 	# row's adopted speed (D39): the strike drawing at SLINGSHOT_POSE_STRIKE.
 	_play_move_sprite_pose(&"slingshot_start", -1, -1, SLINGSHOT_POSE_STRIKE + 0.107, -1, -1, SLINGSHOT_POSE_STRIKE)
 	_create_singularity_visual()
 
 func _begin_ultimate_orbit() -> void:
+	_begin_attack_lock(maxf(attack_lock_timer, 0.12))
 	meteor_diving = false
 	ultimate_phase = ULTIMATE_ORBIT
 	ultimate_elapsed = 0.0
@@ -828,11 +833,13 @@ func _foes_near(point: Vector2, radius: float) -> Array[Node]:
 	return found
 
 ## Moves a fighter (pulled) or a monster (held a step closer) toward `spot` this frame.
-func _drag(target: Node, spot: Vector2, speed: float, delta: float) -> void:
+func _drag(target: Node, spot: Vector2, speed: float, delta: float) -> bool:
 	if target.has_method("apply_grab_pull"):
-		target.apply_grab_pull(spot, speed)
-	elif target.has_method("apply_gravity_hold"):
+		return target.apply_grab_pull(spot, speed)
+	if target.has_method("apply_gravity_hold"):
 		target.apply_gravity_hold((target as Node2D).global_position.move_toward(spot, speed * delta), 0.05)
+		return true
+	return false
 
 ## A gravity stack on a fighter (monsters have none).
 func _stack(target: Node) -> void:

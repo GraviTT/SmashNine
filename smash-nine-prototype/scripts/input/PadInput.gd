@@ -13,11 +13,11 @@ extends Node
 ##
 ## The layout is the tables below and nowhere else (Xbox names; the "standard" layout a browser
 ## gives). The lead settled it on 2026-11-26; the user may change it.
-##   left stick, D-pad   move and aim. Up past JUMP_TILT (or D-pad up) also jumps, as W does;
+##   left stick, D-pad   move and aim. Up past JUMP_TILT (or D-pad up) also jumps;
 ##                       a little up only aims
 ##   A jump (with down held on a thin platform: through it)      X attack (J)
 ##   Y skill (K)     B skill (L)     RB third skill (U)     RT ultimate (I)
-##   LB guard (Space)     LT portal (Q)     right stick left / up / right: soul card 1 / 2 / 3
+##   LB guard (Shift)     LT portal (Q)     right stick left / up / right: soul card 1 / 2 / 3
 ##   Start           practice mode's menu, the story's pause; in menus Enter (Main.pad_menu_key)
 ##   Back            as Start in play; in menus Esc
 

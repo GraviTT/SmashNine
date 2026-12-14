@@ -158,6 +158,7 @@ func basic_attack() -> void:
 		return
 	if shot_timer > 0.0:
 		if shot_timer <= SHOT_BUFFER and is_human:
+			_buffered_attack = &"basic_attack"
 			attack_buffer_timer = maxf(attack_buffer_timer, shot_timer + 0.02)
 		return
 	if ammo <= 0:
@@ -292,8 +293,7 @@ func perform_skill_one() -> void:
 	# A skill dash keeps its speed until its timer ends: an even roll over ROLL_DISTANCE.
 	skill_dash_velocity = Vector2(side * ROLL_DISTANCE / ROLL_TIME, 0.0)
 	skill_dash_timer = ROLL_TIME
-	attack_lock_timer = ROLL_TIME
-	current_attack_started_airborne = not is_on_floor()
+	_begin_attack_lock(ROLL_TIME)
 	_load_rounds(ROLL_LOAD)
 	_play_move_sprite_pose(&"tumble", -1, -1, ROLL_TIME, 0, 5)
 
@@ -361,8 +361,7 @@ func _double_cast() -> void:
 	copy.configure(self, DOUBLE_LIFETIME, DOUBLE_SPEED, PIN_TIME, DOUBLE_HIT_SLOW, character_sprite if _uses_character_sprite() else null)
 	double = copy
 	bot_pin_time = 0.0
-	attack_lock_timer = maxf(attack_lock_timer, CAST_RECOVERY)
-	current_attack_started_airborne = not is_on_floor()
+	_begin_attack_lock(maxf(attack_lock_timer, CAST_RECOVERY))
 	# (2)-(3) the arm swept back as she calls her double, (4)-(5) guns ready again.
 	_play_move_sprite_pose(&"double_cast", -1, -1, CAST_RECOVERY, 1, 4)
 	if VFX.spawn(get_parent(), "xion_double_in", global_position, Vector2.ONE, false, 3) == null:
@@ -396,7 +395,7 @@ func _dive_start() -> void:
 	knockback_velocity = Vector2.ZERO
 	skill_dash_timer = 0.0
 	_end_skill_dash()
-	attack_lock_timer = maxf(attack_lock_timer, DIVE_TIME)
+	_begin_attack_lock(maxf(attack_lock_timer, DIVE_TIME))
 	if absf(dive_to.x - dive_from.x) > 0.5:
 		facing = 1 if dive_to.x > dive_from.x else -1
 	_play_move_sprite_pose(&"dive", -1, -1, DIVE_TIME, 1, 4)
@@ -430,15 +429,17 @@ func perform_ultimate() -> void:
 	barrage_timer = BARRAGE_TIME
 	barrage_tick = 0.0
 	barrage_angle = randf() * TAU
-	attack_lock_timer = BARRAGE_TIME
-	current_attack_started_airborne = not is_on_floor()
+	_begin_attack_lock(BARRAGE_TIME)
+	# Limit existing running momentum too. Knockback stays independent.
+	velocity.x = clampf(velocity.x, -speed * BARRAGE_MOVE, speed * BARRAGE_MOVE)
 	# The gun-kata turn loops for the whole barrage.
 	_play_sprite_action(&"barrage", BARRAGE_TIME)
 
 func _update_barrage(delta: float) -> void:
 	if barrage_timer <= 0.0:
 		return
-	barrage_timer = maxf(barrage_timer - delta, 0.0)
+	barrage_timer = _tick_lock(barrage_timer, delta)
+	attack_lock_timer = maxf(attack_lock_timer, barrage_timer)
 	barrage_tick -= delta
 	while barrage_tick <= 0.0:
 		barrage_tick += BARRAGE_GAP
@@ -508,7 +509,7 @@ func damage_scale_against(target: Node) -> float:
 func hit_from(muzzle: Vector2, body: Node, amount: float, push: float, direction: Vector2, damage_type: String) -> Variant:
 	shot_origin = muzzle
 	has_shot_origin = true
-	var landed: Variant = body.apply_hit(self, amount, push, direction, damage_type)
+	var landed: Variant = HIT_CONTEXT.projectile_hit(body, self, amount, push, direction, damage_type)
 	has_shot_origin = false
 	return landed
 

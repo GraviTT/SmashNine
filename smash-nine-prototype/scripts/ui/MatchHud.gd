@@ -33,11 +33,11 @@ const HUD_FRAME_MARGINS := {
 	"result_panel": 18,
 	"menu_button": 10,
 }
-const CONTROLS_HINT := "A/D move  W jump  S+S drop  Space guard  J attack  K/L/U skills  I ultimate  Q portal  1-3 soul card  F3 debug  F4 bots"
+const CONTROLS_HINT := "A/D move  W/Up aim up  Space jump  S+S drop  Shift guard  J attack  K/L/U skills  I ultimate  Q portal  1-3 soul card  F3 debug  F4 bots"
 ## The other keys in one short line (user 2026-10-08: "화면 오른쪽 아래에 조작키를 간단히 표시하고,
 ## 스킬 아이콘도 간단하게"). The skill keys stand under their slots; this line sits in the bottom
 ## right corner and gives way to the soul card offer.
-const CONTROLS_SHORT := "A/D move   W jump   S+S drop   Space guard   Q portal   F4 bots"
+const CONTROLS_SHORT := "A/D move   W/Up aim up   Space jump   S+S drop   Shift guard   Q portal   F4 bots"
 const SKILL_ICON_ART := "res://assets/art/skill_icons/%s.png"
 const CARD_ICON_ART := "res://assets/art/ui/card_%s.png"
 ## U (the third skill, 2026-11-03 D47) shows only for a fighter that has one.

@@ -291,9 +291,12 @@ func perform_ultimate() -> void:
 func try_ultimate_followup() -> bool:
 	if not transformed:
 		return false
-	if not transformation_finishing and _can_start_attack():
-		_star_beam_start()
-		ultimate_followup_started = true
+	if transformation_finishing:
+		return true
+	if not _can_start_attack():
+		return false
+	_star_beam_start()
+	ultimate_followup_started = true
 	return true
 
 func character_physics_process(delta: float) -> void:
@@ -550,10 +553,9 @@ func _transformation_start() -> void:
 	_reset_brave_combo()
 	var motion_time := transform_time(TRANSFORM_FRAMES)
 	var burst_time := transform_time(TRANSFORM_BURST_FRAME)
-	attack_lock_timer = motion_time
+	_begin_attack_lock(motion_time, burst_time)
 	# The 12 frames at the row's own speed; the row stays on after the form switches (Luna-only row).
 	_play_sprite_action(&"transform", motion_time)
-	current_attack_started_airborne = not is_on_floor()
 	_freeze_movement(burst_time)
 	velocity = Vector2.ZERO
 	ultimate_armor_timer = maxf(ultimate_armor_timer, motion_time)
@@ -618,11 +620,7 @@ func _perform_brave_basic(attack_type: String) -> void:
 ## The Brave attack row reads jab, body kick, spinning kick: each hit plays its own two frames.
 func _brave_rush_start(step: int) -> void:
 	var recovery: float = BRAVE_RUSH_RECOVERY[step]
-	attack_serial += 1
-	attack_elapsed = 0.0
-	attack_startup = BRAVE_RUSH_TIME
-	attack_lock_timer = BRAVE_RUSH_TIME + recovery
-	current_attack_started_airborne = not is_on_floor()
+	_begin_attack_lock(BRAVE_RUSH_TIME + recovery, BRAVE_RUSH_TIME)
 	_play_move_sprite_pose(&"brave_combo", step * 2, step * 2 + 1, BRAVE_RUSH_TIME + recovery, step * 2, step * 2 + 1, BRAVE_RUSH_TIME)
 	_play_attack_windup()
 	brave_rush_step = step
@@ -970,7 +968,7 @@ func on_cyclone_hit(body: Node, direction: Vector2) -> void:
 		return
 	var cast_epoch := relocation_epoch
 	var target_epoch: Variant = body.get("relocation_epoch")
-	var landed = body.apply_stun_hit(self, CYCLONE_DAMAGE, 0.0, direction, CYCLONE_STUN)
+	var landed: Variant = HIT_CONTEXT.projectile_hit(body, self, CYCLONE_DAMAGE, 0.0, direction, DAMAGE_NORMAL, Vector2.ZERO, CYCLONE_STUN)
 	if landed == false:
 		return
 	_remember_purify(body)
@@ -1001,17 +999,25 @@ func _star_beam_start() -> void:
 	transformation_finishing = true
 	transformation_timer = 0.0
 	_reset_brave_combo()
-	attack_lock_timer = 0.16 + BEAM_TIME
+	_begin_attack_lock(0.16 + BEAM_TIME, 0.14)
+	var serial := attack_serial
 	_play_move_sprite_pose(&"heart_laser", -1, -1, 0.16 + BEAM_TIME)
 	_freeze_movement(0.14)
 	velocity = Vector2.ZERO
 	_play_finale_charge()
-	if not await _wait_action(0.14):
-		return
+	var completed := await _wait_action(0.14)
+	# Cleanup or a new cast owns the state once the cast id changes.
 	if cast_id != heart_laser_cast_id:
 		return
-	if is_defeated or hitstun_timer > 0.0:
-		_end_transformation(true)
+	if not completed or hitstun_timer > 0.0:
+		# Pin and grab supply their own lock. A hit may leave the whole beam
+		# duration on the fighter even though the beam never came out.
+		if serial == attack_serial:
+			attack_lock_timer = 0.0
+			if sprite_action == &"heart_laser":
+				sprite_action_timer = 0.0
+				_end_sprite_pose()
+		_end_transformation(serial == attack_serial)
 		return
 	var horizontal := _get_late_horizontal_direction()
 	if horizontal != 0:

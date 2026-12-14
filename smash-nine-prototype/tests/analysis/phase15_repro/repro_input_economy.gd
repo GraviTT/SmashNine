@@ -43,7 +43,7 @@ func guard_trial(kind: String) -> Dictionary:
 	var p := fighter("frey", 0, -1, true)
 	var enemy := fighter("frey", 200)
 	await frames(5)
-	key(KEY_SPACE, true)
+	key(KEY_SHIFT, true)
 	await frames(9)
 	require(p.is_guarding and p.guard_direction == Vector2.RIGHT and p.guard_parry_timer == 0, "Right block not ready")
 	var hp: float = p.hp
@@ -53,7 +53,7 @@ func guard_trial(kind: String) -> Dictionary:
 		# Keep the incoming path fixed and relocate only its source after launch.
 		var wave: Node = enemy._spawn_projectile(Vector2(30, 28), 10, 300, Vector2.LEFT, Color.WHITE, 600, 0.6)
 		enemy.global_position.x = -200
-		result = p._get_guard_result(enemy, wave.direction)
+		result = p._get_guard_result(enemy, wave.direction, wave.direction)
 		for i in 20:
 			await physics_frame
 			if p.hp < hp:
@@ -70,11 +70,11 @@ func guard_trial(kind: String) -> Dictionary:
 	sample.held = Input.is_action_pressed("guard")
 	sample.ready = p.is_on_floor() and p.hitstun_timer <= 0 and p.guard_recovery_timer <= 0
 	sample.reengaged = p.is_guarding
-	key(KEY_SPACE, false)
+	key(KEY_SHIFT, false)
 	if kind == "diagonal":
-		key(KEY_SPACE, true)
+		key(KEY_SHIFT, true)
 		sample.repress = p.is_guarding
-		key(KEY_SPACE, false)
+		key(KEY_SHIFT, false)
 	return sample
 
 func early_key(code: Key) -> Dictionary:

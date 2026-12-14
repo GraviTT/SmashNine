@@ -9,6 +9,7 @@ enum State { NEUTRAL, AGGRO, DEFEATED }
 ## Monsters belong to the realm: distances follow GameScale.WORLD, speeds MOVE, falls and
 ## knockback the fighters' scales (routine 2026-10-08).
 const GAME_SCALE := preload("res://scripts/GameScale.gd")
+const HIT_CONTEXT := preload("res://scripts/HitContext.gd")
 const LANGUAGE := preload("res://scripts/Language.gd")
 const GRAVITY := 1850.0 * GAME_SCALE.GRAVITY
 const FALL_OUT_DEPTH := 900.0 * GAME_SCALE.WORLD
@@ -54,7 +55,7 @@ var attack_range := 62.0
 var attack_cooldown := 1.1
 var soul_reward := 6
 var control_slow_timer := 0.0
-var last_yuki_activation_hit := -1
+var _yuki_bursts: Dictionary[int, int] = {}
 var body_color := Color(0.38, 0.82, 0.32)
 var state := State.NEUTRAL
 var target: Node
@@ -749,7 +750,7 @@ func apply_hit(attacker: Node, damage: float, base_knockback: float, direction: 
 	if hit_direction == Vector2.ZERO:
 		hit_direction = Vector2.RIGHT
 	knockback_velocity += hit_direction * base_knockback * 0.55 * GAME_SCALE.KNOCKBACK
-	hitstun_timer = clampf(base_knockback / 1800.0, 0.08, 0.24)
+	hitstun_timer = maxf(hitstun_timer, clampf(base_knockback / 1800.0, 0.08, 0.24))
 	if six_row_art and art_sprite != null:
 		motion_hurt_timer = 2.0 / 8.0
 		art_sprite.play(&"hurt")
@@ -806,9 +807,8 @@ func end_gravity_float() -> void:
 	gravity_float_timer = 0.0
 
 func apply_yuki_seal_burst(attacker: Node, activation_id: int, damage: float, knockback: float, direction: Vector2) -> bool:
-	if last_yuki_activation_hit == activation_id:
+	if not HIT_CONTEXT.accept_yuki_burst(_yuki_bursts, attacker, activation_id):
 		return false
-	last_yuki_activation_hit = activation_id
 	return apply_hit(attacker, damage, knockback, direction)
 
 func return_to_neutral() -> void:

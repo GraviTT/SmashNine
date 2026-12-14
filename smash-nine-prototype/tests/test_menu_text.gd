@@ -255,10 +255,13 @@ func _audit_batch_two() -> void:
 	var texts: Array[String] = []
 	_texts(menu.content, texts)
 	_check(texts.has(tr("IN A MATCH")) and texts.has(tr("MENUS AND TOOLS")), "The keyboard's table should name its two groups")
+	for pair in [["W  or  Up", "Aim up without jumping"], ["Space", "Jump (air jumps available)"], ["Shift", "Guard / tap just before a hit to parry"]]:
+		var at := texts.find(tr(pair[0]))
+		_check(at >= 0 and at + 1 < texts.size() and texts[at + 1] == tr(pair[1]), "Wrong control hint for " + pair[0])
 	for child in menu.content.get_children():
 		if child is Label and child.text in ["H", "F3 / F4", "T", tr("F2 (before a match)")]:
 			_check(child.position.x > 640.0, "%s belongs with the menus and tools (x %.0f)" % [child.text, child.position.x])
-		elif child is Label and child.text in [tr("A / D  or  Left / Right"), "Space", "Q"]:
+		elif child is Label and child.text in [tr("A / D  or  Left / Right"), tr("W  or  Up"), "Space", "Shift", "Q"]:
 			_check(child.position.x < 640.0, "%s belongs with the match's keys (x %.0f)" % [child.text, child.position.x])
 	# The start card's bar: the card's own seconds, running down.
 	menu.selected_id = "frey"

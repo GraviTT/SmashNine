@@ -251,7 +251,7 @@ func _test_fighter() -> bool:
 	_button(JOY_BUTTON_DPAD_LEFT, false)
 	_check(hero.global_position.x < rest - 30.0 and hero.facing == -1, "D-pad left should walk left and turn the fighter")
 	await _frames(20)
-	# A jumps; D-pad up jumps (as W does).
+	# A and D-pad up both jump independently of keyboard aiming.
 	for index in [JOY_BUTTON_A, JOY_BUTTON_DPAD_UP]:
 		_button(index, true)
 		var rose := false
@@ -661,11 +661,11 @@ func _test_glyphs_alone() -> bool:
 	_check(key.text == "Y" and hint.text == tr(GLYPHS.CONTROLS_PAD), "A pad's names should go on the labels there are (%s, %s)" % [key.text, hint.text])
 	# The HUD rewrites both on its own update: applied again, the pad's names are back on top.
 	key.text = "K"
-	hint.text = "A/D move   W jump"
+	hint.text = "A/D move   Space jump   Shift guard"
 	GLYPHS.apply(fake, true)
 	_check(key.text == "Y" and hint.text == tr(GLYPHS.CONTROLS_PAD), "Applied after the HUD's update, the pad's names should be back (%s, %s)" % [key.text, hint.text])
 	GLYPHS.apply(fake, false)
-	_check(key.text == "K" and hint.text == "A/D move   W jump", "With the keyboard, the HUD's latest text should come back (%s, %s)" % [key.text, hint.text])
+	_check(key.text == "K" and hint.text == "A/D move   Space jump   Shift guard", "With the keyboard, the HUD's latest text should come back (%s, %s)" % [key.text, hint.text])
 	# A HUD text that is neither is left alone.
 	hint.text = "something else"
 	GLYPHS.apply(fake, false)

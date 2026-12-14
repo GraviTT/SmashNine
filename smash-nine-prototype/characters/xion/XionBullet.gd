@@ -18,7 +18,7 @@ func _on_body_entered(body: Node) -> void:
 	if source.has_method("hit_from"):
 		landed = source.hit_from(muzzle, body, damage, knockback, direction, damage_type)
 	else:
-		landed = body.apply_hit(source, damage, knockback, direction, damage_type)
+		landed = HIT_CONTEXT.projectile_hit(body, source, damage, knockback, direction, damage_type)
 	if landed != false and source.has_method("on_bullet_hit"):
 		source.on_bullet_hit(body, global_position)
 	queue_free()

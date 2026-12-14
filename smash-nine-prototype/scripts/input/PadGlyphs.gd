@@ -48,7 +48,7 @@ static func apply(hud: Node, pad: bool) -> void:
 				_fit_badge(key, pad)
 	var hint: Variant = hud.get("controls_label")
 	if _is_label(hint):
-		_set_hint(hint, pad)
+		_set_hint(hud, hint, pad)
 
 static func _is_label(node: Variant) -> bool:
 	# Validity first: `is` on a freed object is an error.
@@ -84,7 +84,7 @@ static func _fit_badge(badge: Label, pad: bool) -> void:
 ## 2026-11-26 lays a long hint out in lines itself (MatchHud.set_control_hints, a line break at a
 ## wide gap), so two texts that differ only in spacing and line breaks are the same text here:
 ## compared as written, the laid-out pad text read as the HUD's own and the keyboard's never came back.
-static func _set_hint(hint: Label, pad: bool) -> void:
+static func _set_hint(hud: Node, hint: Label, pad: bool) -> void:
 	var pad_text: String = hint.tr(CONTROLS_PAD)
 	var written: String = str(hint.get_meta(WRITTEN, ""))
 	if pad:
@@ -93,19 +93,18 @@ static func _set_hint(hint: Label, pad: bool) -> void:
 		# Not this one's text: the HUD wrote it, and it is what comes back with the keyboard.
 		if written == "" or not _same(hint.text, written):
 			hint.set_meta(HUD_TEXT, hint.text)
-		_write_hint(hint, pad_text)
+		_write_hint(hud, hint, pad_text)
 		hint.set_meta(WRITTEN, pad_text)
 	elif written != "" and _same(hint.text, written):
-		_write_hint(hint, str(hint.get_meta(HUD_TEXT, "")))
+		_write_hint(hud, hint, str(hint.get_meta(HUD_TEXT, "")))
 		hint.remove_meta(WRITTEN)
 
 static func _same(a: String, b: String) -> bool:
 	return " ".join(a.replace("\n", " ").split(" ", false)) == " ".join(b.replace("\n", " ").split(" ", false))
 
-static func _write_hint(hint: Label, text: String) -> void:
-	# A HUD that lays its hint out itself gets the words only.
-	var hud := hint.get_parent()
-	if hud != null and hud.has_method("set_control_hints"):
+static func _write_hint(hud: Node, hint: Label, text: String) -> void:
+	# The label lives under a layout Control. Its owning HUD wraps the words.
+	if hud.has_method("set_control_hints"):
 		hud.set_control_hints(text)
 		return
 	var font := hint.get_theme_font("font")

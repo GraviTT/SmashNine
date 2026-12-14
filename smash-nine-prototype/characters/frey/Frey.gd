@@ -232,8 +232,7 @@ func _start_wing_hover() -> void:
 	count_move("wings")
 	_reset_combo()
 	rising_followup_timer = 0.0
-	attack_lock_timer = WING_HOVER_TIME
-	current_attack_started_airborne = true
+	_begin_attack_lock(WING_HOVER_TIME, WING_HOVER_TIME)
 	_freeze_movement(WING_HOVER_TIME)
 	velocity = Vector2.ZERO
 	# Knees tucked, then the dash aim held while she hangs in the air.
@@ -463,11 +462,10 @@ func _rising_cleave() -> void:
 func _spike_start() -> void:
 	rising_followup_timer = 0.0
 	_reset_combo()
-	attack_lock_timer = SPIKE_STARTUP + 0.165
+	_begin_attack_lock(SPIKE_STARTUP + 0.165, SPIKE_STARTUP)
 	_play_move_sprite_pose(&"spike_followup", 2, 3, SPIKE_STARTUP + 0.165, -1, -1, SPIKE_STARTUP)
 	# Open until she lands.
 	action_locked_until_land = true
-	current_attack_started_airborne = true
 	velocity.x += facing * 150.0
 	velocity.y = minf(velocity.y, -110.0 * GAME_SCALE.JUMP_SPEED)
 	_play_attack_windup()
@@ -522,10 +520,9 @@ func _play_followup_flash() -> void:
 
 func _ultimate_start() -> void:
 	_reset_combo()
-	current_attack_started_airborne = false
 	var grounded := is_on_floor()
 	var after_light := 0.73 if grounded else 1.45
-	attack_lock_timer = ULTIMATE_LIGHT_TIME + after_light
+	_begin_attack_lock(ULTIMATE_LIGHT_TIME + after_light, ULTIMATE_LIGHT_TIME)
 	# On the ground the slam drawing comes with the slam; in the air she holds the charge, then dives.
 	_play_move_sprite_pose(&"descent", -1, -1, ULTIMATE_LIGHT_TIME + after_light, -1, -1, ULTIMATE_LIGHT_TIME if grounded else -1.0)
 	_freeze_movement(ULTIMATE_LIGHT_TIME)

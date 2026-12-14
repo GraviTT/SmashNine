@@ -51,5 +51,5 @@ func _burst() -> void:
 	burst_done = true
 	set_deferred("monitoring", false)
 	if is_instance_valid(source) and source.has_method("orb_burst_at"):
-		source.orb_burst_at(global_position)
+		source.orb_burst_at(global_position, direction)
 	queue_free()
