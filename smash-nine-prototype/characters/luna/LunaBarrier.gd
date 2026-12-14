@@ -16,6 +16,7 @@ signal broke
 var fighter: Node2D
 var style := "barrier"
 var radius := 105.0
+var _vfx_rng := RandomNumberGenerator.new()
 var max_hp := INF
 var hp := INF
 var duration := 5.0
@@ -60,7 +61,7 @@ func take_damage(amount: float) -> void:
 	if not is_active() or max_hp == INF:
 		return
 	hp -= amount
-	_flash(global_position + Vector2(0, -radius).rotated(randf() * TAU))
+	_flash(global_position + Vector2(0, -radius).rotated(_vfx_rng.randf() * TAU))
 	if hp <= 0.0:
 		shatter()
 

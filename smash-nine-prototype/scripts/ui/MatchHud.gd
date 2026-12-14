@@ -258,6 +258,25 @@ var frontend: FRONTEND
 ## The match HUD is on screen (the start, result and story screens hide it).
 var _hud_shown := true
 var _pulse := 0.0
+var _clock_second := -1
+var _event_second := -1
+var _event_name := ""
+var _last_alive := -1
+var _last_total := -1
+var _last_warning := -2
+var _last_hazard := ""
+var _map_layout: RefCounted
+var _map_counts: Dictionary = {}
+var _warning_boxes: Array[StyleBoxFlat] = []
+var _last_focus: Node
+var _last_focus_number := -1
+var _last_locale := ""
+var _last_score := -1
+var _last_hp := -1
+var _last_max_hp := -1
+var _last_low := false
+var _last_souls := -1
+var _last_threshold := -1
 
 func _init() -> void:
 	LANGUAGE.load_saved()
@@ -292,7 +311,13 @@ func _ready() -> void:
 	_build_overlay()
 
 func _process(delta: float) -> void:
+	if not _hud_shown:
+		return
 	_pulse += delta
+	if not _warning_boxes.is_empty():
+		var tint := Color(0.78, 0.2, 0.08, 0.96).lerp(Color(1.0, 0.42, 0.16, 0.96), 0.5 + 0.5 * sin(_pulse * 7.0))
+		for box in _warning_boxes:
+			box.bg_color = tint
 	# The view can change without a size_changed the blocks hear (the web build at a 1.5 device
 	# pixel ratio kept the HUD on 1280x720 places over an 853x480 view, 2026-11-27): checked here too.
 	_fit_hud_root()
@@ -484,16 +509,24 @@ func set_clock(phase: String, elapsed: float, next_name: String, next_in: float)
 	if story_layout:
 		# StorySession writes the stage and its objective (set_story_objective).
 		return
-	clock_label.text = phase
-	time_label.text = _format_time(elapsed)
-	next_plate.visible = next_name != ""
-	next_label.text = tr(next_name)
-	next_time.text = _format_countdown(next_in)
+	if clock_label.text != phase:
+		clock_label.text = phase
+	if _clock_second != int(elapsed):
+		_clock_second = int(elapsed)
+		time_label.text = _format_time(elapsed)
+	if _event_name != next_name:
+		_event_name = next_name
+		next_plate.visible = next_name != ""
+		next_label.text = tr(next_name)
+	if _event_second != ceili(next_in):
+		_event_second = ceili(next_in)
+		next_time.text = _format_countdown(next_in)
 
 ## Story mode: the clock plate carries the stage and its objective in place of the phase, the
 ## time and the survivors, and warnings sit under the rival's HP bar.
 func set_story_layout(enabled: bool) -> void:
 	story_layout = enabled
+	_event_name = ""
 	for node: Control in [time_label, clock_divider, alive_caption, alive_label, alive_total]:
 		node.visible = not enabled
 	if enabled:
@@ -527,10 +560,17 @@ func _build_minimap() -> void:
 	hazard_label = _text(minimap_root, "", Rect2(-6, 162, 198, 24), MIN_FONT_SIZE, DIM, false, HORIZONTAL_ALIGNMENT_CENTER)
 
 func rebuild_minimap(layout: RefCounted, director: Node, current_index: int) -> void:
+	# Geometry and emblem textures belong to the layout. A wave or a camera hop
+	# changes the cells' state and border, never the nine controls themselves.
+	if _map_layout == layout:
+		set_minimap_focus(current_index)
+		update_minimap_labels(director, _map_counts)
+		return
+	_map_layout = layout
+	minimap_current = -1
 	for child in minimap_grid.get_children():
 		child.queue_free()
 	minimap_cells.clear()
-	minimap_current = current_index
 	for i in layout.realm_count():
 		var realm: Dictionary = layout.get_realm(i)
 		var grid: Vector2i = realm.grid
@@ -549,8 +589,21 @@ func rebuild_minimap(layout: RefCounted, director: Node, current_index: int) -> 
 			# Without the emblems (F2): the first letters of the realm's name.
 			emblem = _text(cell, tr(realm_name).left(2), Rect2(3, 0, 30, MINIMAP_CELL.y), MIN_FONT_SIZE, DIM)
 		var count := _text(cell, "", Rect2(30, 0, 30, MINIMAP_CELL.y), 21, WHITE, true, HORIZONTAL_ALIGNMENT_CENTER)
-		minimap_cells[i] = {"back": back, "emblem": emblem, "count": count}
+		minimap_cells[i] = {"back": back, "emblem": emblem, "count": count, "state": "", "here": -1}
+	set_minimap_focus(current_index)
 	update_minimap_labels(director, {})
+
+## A collapse can also move the camera. Do not run a second wave refresh for that.
+func set_minimap_focus(current_index: int) -> void:
+	if current_index == minimap_current:
+		return
+	var previous := minimap_current
+	minimap_current = current_index
+	for i: int in [previous, current_index]:
+		if minimap_cells.has(i):
+			var box: StyleBoxFlat = minimap_cells[i].back.get_theme_stylebox("panel")
+			box.border_color = GOLD if i == current_index else Color.TRANSPARENT
+			box.set_border_width_all(3 if i == current_index else 0)
 
 func _realm_emblem_texture(realm_name: String) -> Texture2D:
 	var key := realm_name.to_lower().replace(" ", "_")
@@ -560,6 +613,8 @@ func _realm_emblem_texture(realm_name: String) -> Texture2D:
 ## collapse: pulsing orange; collapsed: black with a cross; sealed: grey) and the fighters there
 ## its number; the shown realm has the gold edge.
 func update_minimap_labels(director: Node, counts: Dictionary) -> void:
+	_map_counts = counts
+	_warning_boxes.clear()
 	for i: int in minimap_cells:
 		var nodes: Dictionary = minimap_cells[i]
 		var back: Panel = nodes.back
@@ -570,24 +625,27 @@ func update_minimap_labels(director: Node, counts: Dictionary) -> void:
 		var count: Label = nodes.count
 		var emblem: Control = nodes.emblem
 		var here := int(counts.get(i, 0))
-		count.text = str(here) if here > 0 and (state == "stable" or state == "warning") else ""
-		count.add_theme_color_override("font_color", WHITE)
+		if state == "warning":
+			_warning_boxes.append(box)
+		if nodes.here != here or nodes.state != state:
+			nodes.here = here
+			count.text = "×" if state == "collapsed" else (str(here) if here > 0 and state != "locked" else "")
+		if nodes.state == state:
+			continue
+		nodes.state = state
+		count.add_theme_color_override("font_color", Color(1, 1, 1, 0.3) if state == "collapsed" else WHITE)
 		emblem.modulate = Color.WHITE
 		match state:
 			"warning":
-				box.bg_color = Color(0.78, 0.2, 0.08, 0.96).lerp(Color(1.0, 0.42, 0.16, 0.96), 0.5 + 0.5 * sin(_pulse * 7.0))
+				box.bg_color = Color(0.78, 0.2, 0.08, 0.96)
 			"collapsed":
 				box.bg_color = Color(0.02, 0.02, 0.03, 0.9)
 				emblem.modulate = Color(1, 1, 1, 0.16)
-				count.text = "×"
-				count.add_theme_color_override("font_color", Color(1, 1, 1, 0.3))
 			"locked":
 				box.bg_color = Color(0.2, 0.2, 0.25, 0.9)
 				emblem.modulate = Color(1, 1, 1, 0.45)
 			_:
 				box.bg_color = MINIMAP_STABLE
-		box.border_color = GOLD if i == minimap_current else Color.TRANSPARENT
-		box.set_border_width_all(3 if i == minimap_current else 0)
 
 ## text: "<realm>  -  <subtitle>" from Main; the map shows the realm's name and, under it, the
 ## name of its hazard.
@@ -722,6 +780,10 @@ func _set_warning_visible(shown: bool) -> void:
 ## seconds < 0 hides the countdown.
 ## Collapse countdown (seconds >= 0) wins over a realm hazard warning; both empty hides the plate.
 func set_warning_banner(seconds: int, hazard_warning := "") -> void:
+	if seconds == _last_warning and hazard_warning == _last_hazard:
+		return
+	_last_warning = seconds
+	_last_hazard = hazard_warning
 	AUDIO.collapse(self, seconds if _hud_shown else -1, warning_label)
 	if seconds >= 0:
 		set_warning_text(tr("This realm is collapsing"), tr("Press Q on a portal to reach a safe realm"), seconds)
@@ -784,8 +846,12 @@ func _build_player() -> void:
 	status_label.visible = false
 
 func set_status(alive: int, total: int, focus: Node) -> void:
-	alive_label.text = str(alive)
-	alive_total.text = "/ %d" % total
+	if _last_alive != alive:
+		_last_alive = alive
+		alive_label.text = str(alive)
+	if _last_total != total:
+		_last_total = total
+		alive_total.text = "/ %d" % total
 	_fill_focus(focus)
 
 ## The plate of the fighter in focus: face, name, KOs, HP and the souls.
@@ -794,26 +860,50 @@ func _fill_focus(focus: Node) -> void:
 	var shown := _hud_shown and is_instance_valid(focus)
 	player_root.visible = shown
 	hp_bar.visible = shown
-	_show_focus_portrait(focus)
 	_place_player_tag(focus if shown else null)
-	if not is_instance_valid(focus):
+	if not shown:
+		_last_focus = null
+		_show_focus_portrait(null)
 		return
-	var watching := not bool(focus.is_human)
-	focus_name.text = (tr("Spectating") + "  " if watching else "") + FIGHTER_NAMES.shown(focus)
-	focus_name.add_theme_color_override("font_color", DIM if watching else WHITE)
-	kos_label.text = tr("KOs %d") % int(focus.score)
+	var number := FIGHTER_NAMES.number_of(focus)
+	var locale := TranslationServer.get_locale()
+	var changed := _last_focus != focus or _last_focus_number != number or locale != _last_locale
+	if changed:
+		_last_focus = focus
+		_last_focus_number = number
+		_last_locale = locale
+		_show_focus_portrait(focus)
+		var watching := not bool(focus.is_human)
+		focus_name.text = (tr("Spectating") + "  " if watching else "") + FIGHTER_NAMES.shown(focus)
+		focus_name.add_theme_color_override("font_color", DIM if watching else WHITE)
+	if changed or _last_score != int(focus.score):
+		_last_score = int(focus.score)
+		kos_label.text = tr("KOs %d") % _last_score
 	var ratio := clampf(float(focus.hp) / maxf(float(focus.max_hp), 1.0), 0.0, 1.0)
 	var low := ratio <= 0.3
 	var hp_color := HP_LOW if low else (HP_MID if ratio <= 0.55 else HP_FULL)
-	hp_label.text = str(ceili(float(focus.hp)))
-	hp_label.add_theme_color_override("font_color", HP_LOW.lightened(0.3) if low else WHITE)
-	hp_max_label.text = "/ %d" % ceili(float(focus.max_hp))
-	hp_max_label.position.x = 124.0 + bold.get_string_size(hp_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x + 8.0
-	hp_fill.size.x = 160.0 * ratio
+	if _last_hp != ceili(focus.hp):
+		_last_hp = ceili(focus.hp)
+		hp_label.text = str(_last_hp)
+		hp_max_label.position.x = 124.0 + bold.get_string_size(hp_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x + 8.0
+	if _last_low != low:
+		_last_low = low
+		hp_label.add_theme_color_override("font_color", HP_LOW.lightened(0.3) if low else WHITE)
+	if _last_max_hp != ceili(focus.max_hp):
+		_last_max_hp = ceili(focus.max_hp)
+		hp_max_label.text = "/ %d" % _last_max_hp
+	if not is_equal_approx(hp_fill.size.x, 160.0 * ratio):
+		hp_fill.size.x = 160.0 * ratio
 	# Low HP: the bar blinks.
-	(hp_fill.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = hp_color.lerp(Color.WHITE, 0.25 + 0.25 * sin(_pulse * 9.0)) if low else hp_color
+	var hp_box := hp_fill.get_theme_stylebox("panel") as StyleBoxFlat
+	if low or hp_box.bg_color != hp_color:
+		hp_box.bg_color = hp_color.lerp(Color.WHITE, 0.25 + 0.25 * sin(_pulse * 9.0)) if low else hp_color
 	# Souls toward the next card; in practice no offer opens, so the souls alone.
 	var next_threshold: int = focus.get_next_soul_threshold()
+	if not changed and _last_souls == focus.souls and _last_threshold == next_threshold:
+		return
+	_last_souls = focus.souls
+	_last_threshold = next_threshold
 	if practice_layout:
 		soul_label.text = str(int(focus.souls))
 	elif next_threshold > 0:
@@ -984,19 +1074,25 @@ func update_skill_bar(fighter: Node, delta: float) -> void:
 		var nodes: Dictionary = skill_slots[slot]
 		var cooldown: Vector2 = fighter.skill_cooldown(slot) if fighter.has_method("skill_cooldown") else Vector2.ZERO
 		var waiting: float = clampf(cooldown.x / cooldown.y, 0.0, 1.0) if cooldown.y > 0.0 else 0.0
-		nodes.shade.size = Vector2(SKILL_SLOT_SIZE, SKILL_SLOT_SIZE * waiting)
-		nodes.time.text = "%d" % ceili(cooldown.x) if cooldown.x > 0.0 else ""
+		if nodes.shade.size.y != SKILL_SLOT_SIZE * waiting:
+			nodes.shade.size = Vector2(SKILL_SLOT_SIZE, SKILL_SLOT_SIZE * waiting)
+		var second := maxi(0, ceili(cooldown.x))
+		if nodes.get("second", -1) != second:
+			nodes.second = second
+			nodes.time.text = str(second) if second > 0 else ""
 		var counter: String = fighter.skill_counter(slot) if fighter.has_method("skill_counter") else ""
-		nodes.count.text = counter
-		nodes.count_back.visible = counter != ""
+		if nodes.count.text != counter or nodes.count_back.visible != (counter != ""):
+			nodes.count.text = counter
+			nodes.count_back.visible = counter != ""
 		# Without an icon the key letter fills the slot; the seconds take its place while waiting.
 		nodes.glyph.visible = nodes.icon.texture == null and cooldown.x <= 0.0
 		nodes.icon.modulate = Color(1, 1, 1, 0.45) if cooldown.x > 0.0 else Color.WHITE
 		var style: StyleBoxFlat = nodes.style
 		if slot == "i" and cooldown.x <= 0.0:
 			style.border_color = SKILL_READY_COLOR.lerp(Color.WHITE, 0.25 + 0.25 * sin(skill_pulse * 6.0))
-			style.set_border_width_all(3)
-		else:
+			if style.border_width_left != 3:
+				style.set_border_width_all(3)
+		elif style.border_width_left != 2 or style.border_color != EDGE:
 			style.border_color = EDGE
 			style.set_border_width_all(2)
 
@@ -1211,9 +1307,10 @@ func show_card_offer(cards: Array, seconds_left: float, seconds_total := 0.0) ->
 		_card_signature = signature
 		_set_card_header(tr("Choose a soul card"), tr("Press 1 · 2 · 3"), true)
 		_fill_cards(cards)
+	if fresh or ceili(_card_last_left) != ceili(seconds_left):
+		card_time.text = tr("%ds") % ceili(seconds_left)
 	_card_last_left = seconds_left
 	_open_card_panel()
-	card_time.text = tr("%ds") % ceili(seconds_left)
 	card_bar.size.x = CARD_WIDTH * clampf(seconds_left / maxf(_card_full_time, 0.1), 0.0, 1.0)
 	(card_bar.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = GOLD if seconds_left > 2.0 else DANGER
 
@@ -1448,6 +1545,7 @@ func _build_cutin() -> void:
 	flash_rect.name = "UltimateFlash"
 	flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	flash_rect.color = Color(1, 1, 1, 0)
+	flash_rect.visible = false
 	flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(flash_rect)
 	cutin_root = Control.new()
@@ -1489,8 +1587,10 @@ func show_ultimate_cutin(player: Node) -> void:
 	if flash_tween != null and flash_tween.is_valid():
 		flash_tween.kill()
 	flash_rect.color = Color(1, 1, 1, 0.24)
+	flash_rect.visible = true
 	flash_tween = create_tween()
 	flash_tween.tween_property(flash_rect, "color:a", 0.0, 0.2)
+	flash_tween.tween_callback(flash_rect.hide)
 
 # --- Test aids: the live bot panel (F4) and the debug text (F3) ---
 
@@ -1748,6 +1848,7 @@ func hide_overlay() -> void:
 ## The in-match HUD hides behind the start, result and story screens so it does not show
 ## through them.
 func _set_match_hud_visible(visible_now: bool) -> void:
+	_last_warning = -2
 	if not visible_now and _hud_shown:
 		bot_panel_wanted = bot_panel.visible
 	_hud_shown = visible_now
@@ -1774,3 +1875,4 @@ func _set_match_hud_visible(visible_now: bool) -> void:
 		flash_tween.kill()
 	cutin_root.visible = false
 	flash_rect.color.a = 0.0
+	flash_rect.visible = false

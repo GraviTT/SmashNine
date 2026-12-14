@@ -338,6 +338,9 @@ var last_intent: Dictionary = {}
 var guard_hold_timer: float = 0.0
 var guard_delay_timer: float = -1.0
 var watched_attack_locks: Dictionary = {}
+var _floor_ray := PhysicsRayQueryParameters2D.new()
+var _ray_owner := RID()
+static var _profiles: Dictionary = {}
 ## The swing seen starting this frame (watched every frame, also in hitstun, so a swing that
 ## began meanwhile is not mistaken for a new one afterwards).
 var pending_threat: Node
@@ -570,6 +573,10 @@ func _must_replan(player) -> bool:
 		return _recovery_complete(player)
 	if state == STATE_PORTAL:
 		return portal_target.is_empty()
+	# The defeated target may have finished fading while this bot was stunned.
+	# Replan just as for a dead target still playing its longer defeat animation.
+	if (state == STATE_ENGAGE or state == STATE_PURSUE) and not is_instance_valid(target):
+		return true
 	if is_instance_valid(target) and _target_invalid(player):
 		return true
 	if stuck_timer >= STUCK_CHECK_TIME:
@@ -900,7 +907,12 @@ func _mobility_skill_is_safe(player) -> bool:
 	return _has_landing_patch(player, direction, LONG_LANDING_DISTANCE)
 
 func _combat_profile(player) -> Dictionary:
-	return _scaled_profile(COMBAT_PROFILES.get(player.character_id, DEFAULT_COMBAT_PROFILE))
+	var id: String = player.character_id
+	if not _profiles.has(id):
+		var scaled := _scaled_profile(COMBAT_PROFILES.get(id, DEFAULT_COMBAT_PROFILE))
+		scaled.make_read_only()
+		_profiles[id] = scaled
+	return _profiles[id]
 
 func _navigate_to_intent(player, destination: Vector2) -> Dictionary:
 	var offset: Vector2 = destination - player.global_position
@@ -1029,13 +1041,17 @@ func _has_landing_patch(player, direction: float, distance: float) -> bool:
 	return center_hit and inner_hit and outer_hit
 
 func _ray_hits_world(player, from: Vector2, to: Vector2) -> bool:
-	var query: PhysicsRayQueryParameters2D = PhysicsRayQueryParameters2D.new()
-	query.from = from
-	query.to = to
-	query.collision_mask = WORLD_LAYER
-	query.exclude = [player.get_rid()]
-	var result: Dictionary = player.get_world_2d().direct_space_state.intersect_ray(query)
-	return not result.is_empty()
+	return not _floor_hit(player, from, to).is_empty()
+
+func _floor_hit(player, from: Vector2, to: Vector2) -> Dictionary:
+	# Reuse the query, never the result: temporary platforms can change mid-jump.
+	if _ray_owner != player.get_rid():
+		_ray_owner = player.get_rid()
+		_floor_ray.collision_mask = WORLD_LAYER
+		_floor_ray.exclude = [_ray_owner]
+	_floor_ray.from = from
+	_floor_ray.to = to
+	return player.get_world_2d().direct_space_state.intersect_ray(_floor_ray)
 
 func _needs_recovery(player) -> bool:
 	if state == STATE_RECOVER:
@@ -1168,12 +1184,20 @@ func _find_target(player) -> Node:
 		ignored_targets[candidate] = IGNORE_TIME
 	return null
 
+## Main's seat list has the same order as the players group. Standalone arenas
+## still use the group. Do not filter the threat history by camera or realm.
+func _fighters(player: Node) -> Array[Node]:
+	var parent := player.get_parent()
+	if parent != null and parent.has_method("_get_all_combatants"):
+		return parent._get_all_combatants()
+	return player.get_tree().get_nodes_in_group(&"players")
+
 ## [score, candidate] for every valid target, lower is better.
 func _scored_targets(player) -> Array:
 	var result: Array = []
 	var few_left := _alive_fighters(player) <= FEW_LEFT
 	var players_first: bool = few_left or float(player.ai_aggression) >= 1.0
-	for candidate in player.get_tree().get_nodes_in_group("players"):
+	for candidate in _fighters(player):
 		if not _is_valid_target_candidate(player, candidate) or float(ignored_targets.get(candidate, 0.0)) > 0.0:
 			continue
 		var offset: Vector2 = candidate.global_position - player.global_position
@@ -1186,7 +1210,9 @@ func _scored_targets(player) -> Array:
 		if not _is_recent_attacker(player, candidate) and not few_left:
 			score += (1.0 - float(player.ai_aggression)) * PASSIVE_PLAYER_PENALTY
 		result.append([score, candidate])
-	for candidate in player.get_tree().get_nodes_in_group("realm_monsters"):
+	var parent: Node = player.get_parent()
+	var monsters: Array = parent.get_ai_monsters_for_realm(player.realm_index) if parent.has_method("get_ai_monsters_for_realm") else player.get_tree().get_nodes_in_group(&"realm_monsters")
+	for candidate in monsters:
 		if not _is_valid_target_candidate(player, candidate) or float(ignored_targets.get(candidate, 0.0)) > 0.0:
 			continue
 		var offset: Vector2 = candidate.global_position - player.global_position
@@ -1637,7 +1663,7 @@ func _maybe_anticipate_guard(player, chance := GUARD_ANTICIPATE_CHANCE) -> void:
 	if player.is_guarding or player.attack_lock_timer > 0.0 or not player.is_on_floor() or not is_instance_valid(target) or not target.is_in_group("players"):
 		return
 	var offset: Vector2 = player.global_position - target.global_position
-	var reach: float = float(_scaled_profile(COMBAT_PROFILES.get(target.character_id, DEFAULT_COMBAT_PROFILE)).attack_range)
+	var reach: float = float(_combat_profile(target).attack_range)
 	var facing_us := signf(offset.x) == float(target.facing)
 	if facing_us and absf(offset.x) <= reach and absf(offset.y) <= GUARD_HEIGHT * GAME_SCALE.COMBAT and randf() < chance:
 		if _start_guard_against(player, target):
@@ -1647,28 +1673,28 @@ func _maybe_anticipate_guard(player, chance := GUARD_ANTICIPATE_CHANCE) -> void:
 ## The opponent who, this frame, starts a swing at this bot from within its reach (or null).
 func _new_attack_threat(player) -> Node:
 	var threat: Node = null
-	for candidate in player.get_tree().get_nodes_in_group("players"):
-		if candidate == player:
+	for candidate in _fighters(player):
+		if not is_instance_valid(candidate) or candidate == player:
 			continue
 		# Every fighter is recorded every frame before any filter, so one that comes into view
 		# or into the realm mid-swing is not taken for a fresh swing.
-		var lock := float(candidate.attack_lock_timer)
-		var serial := int(candidate.get("attack_serial") if candidate.get("attack_serial") != null else 0)
-		var seen: Array = watched_attack_locks.get(candidate, [lock, serial])
-		watched_attack_locks[candidate] = [lock, serial]
-		var started: bool = serial != int(seen[1]) or (lock > 0.0 and float(seen[0]) <= 0.0)
+		var serial: Variant = candidate.get("attack_serial")
+		var current := Vector2i(int(candidate.attack_lock_timer > 0.0), int(serial) if serial != null else 0)
+		var seen: Vector2i = watched_attack_locks.get(candidate, current)
+		watched_attack_locks[candidate] = current
+		var started := current.y != seen.y or current.x > seen.x
 		if not started or not _is_valid_target_candidate(player, candidate):
 			continue
 		var offset: Vector2 = player.global_position - candidate.global_position
 		var facing_us := signf(offset.x) == float(candidate.facing) or absf(offset.x) < 24.0
-		var reach: float = float(_scaled_profile(COMBAT_PROFILES.get(candidate.character_id, DEFAULT_COMBAT_PROFILE)).attack_range) + GUARD_REACH_MARGIN * GAME_SCALE.COMBAT
+		var reach: float = float(_combat_profile(candidate).attack_range) + GUARD_REACH_MARGIN * GAME_SCALE.COMBAT
 		if facing_us and absf(offset.x) <= reach and absf(offset.y) <= GUARD_HEIGHT * GAME_SCALE.COMBAT and player.is_on_floor():
 			threat = candidate
 	return threat
 
 func _alive_fighters(player) -> int:
 	var count := 0
-	for candidate in player.get_tree().get_nodes_in_group("players"):
+	for candidate in _fighters(player):
 		if is_instance_valid(candidate) and not bool(candidate.get("is_defeated")) and not bool(candidate.get("is_dummy")):
 			count += 1
 	return count
@@ -1737,7 +1763,7 @@ func _ultimate_score(player) -> int:
 		score += 1
 	if float(target.hitstun_timer) > 0.0 or float(target.attack_lock_timer) > 0.0:
 		score += 1
-	for other in player.get_tree().get_nodes_in_group("players"):
+	for other in _fighters(player):
 		if other != player and other != target and _is_valid_target_candidate(player, other) and other.global_position.distance_to(target.global_position) <= 260.0 * GAME_SCALE.COMBAT:
 			score += 1
 			break
@@ -1784,8 +1810,8 @@ func _drive_nova_slingshot(player, delta: float) -> void:
 ## Living opponents in a realm (for choosing where to retreat).
 func _opponents_in_realm(player, realm: int) -> int:
 	var count := 0
-	for candidate in player.get_tree().get_nodes_in_group("players"):
-		if candidate != player and int(candidate.get("realm_index")) == realm and not bool(candidate.get("is_defeated")) and not bool(candidate.get("is_dummy")):
+	for candidate in _fighters(player):
+		if is_instance_valid(candidate) and candidate != player and int(candidate.get("realm_index")) == realm and not bool(candidate.get("is_defeated")) and not bool(candidate.get("is_dummy")):
 			count += 1
 	return count
 
@@ -1795,8 +1821,7 @@ func _standing_point(player, body: Node) -> Vector2:
 	var at: Vector2 = body.global_position
 	if not (body is CharacterBody2D) or (body as CharacterBody2D).is_on_floor():
 		return at
-	var query := PhysicsRayQueryParameters2D.create(at + Vector2(0.0, -4.0), at + Vector2(0.0, STANDING_PROBE_DEPTH), WORLD_LAYER, [player.get_rid()])
-	var hit: Dictionary = player.get_world_2d().direct_space_state.intersect_ray(query)
+	var hit := _floor_hit(player, at + Vector2(0.0, -4.0), at + Vector2(0.0, STANDING_PROBE_DEPTH))
 	return hit.position if not hit.is_empty() else Vector2.INF
 
 ## Both stand on floors more than a level apart.
@@ -1847,7 +1872,7 @@ func _attacker_close(player, opponent: Node) -> bool:
 		return false
 	var offset: Vector2 = player.global_position - opponent.global_position
 	var facing_us := signf(offset.x) == float(opponent.facing) or absf(offset.x) < 24.0
-	var reach: float = float(_scaled_profile(COMBAT_PROFILES.get(opponent.character_id, DEFAULT_COMBAT_PROFILE)).attack_range) + GUARD_REACH_MARGIN * GAME_SCALE.COMBAT
+	var reach: float = float(_combat_profile(opponent).attack_range) + GUARD_REACH_MARGIN * GAME_SCALE.COMBAT
 	return facing_us and absf(offset.x) <= reach and absf(offset.y) <= GUARD_HEIGHT * GAME_SCALE.COMBAT
 
 ## On a floor with a ledge (no floor) within RETREAT_EDGE_MARGIN behind, away from the target.

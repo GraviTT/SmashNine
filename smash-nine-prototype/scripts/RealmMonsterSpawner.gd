@@ -2,6 +2,7 @@ extends Node
 
 ## Slot deadlines survive sync calls: realm refreshes cannot bypass refill pacing.
 signal announcement(text: String)
+signal monster_spawned(monster: Node)
 const AUDIO := preload("res://scripts/audio/AudioManager.gd")
 const LANGUAGE := preload("res://scripts/Language.gd")
 const MONSTER_SCRIPT := preload("res://scripts/RealmMonster.gd")
@@ -24,6 +25,8 @@ var elite_due: Dictionary = {}
 var elapsed := 0.0
 var ecology_rng := RandomNumberGenerator.new()
 var population_started := false
+var _next_refill := INF
+var _synced_phase := ""
 var pending_announcements: Array[Dictionary] = []
 var announcement_timer := 0.0
 
@@ -58,13 +61,18 @@ func _physics_process(delta: float) -> void:
 			announcement.emit(str(pending.message))
 			announcement_timer = 2.8
 			break
+	# Main syncs immediately on realm changes. Between waves the only reasons
+	# to revisit the slots are a phase change or a refill becoming due.
+	if elapsed < _next_refill and _phase() == _synced_phase:
+		return
 	var playable: Array[int] = []
-	for index in playable_realm_provider.call():
-		playable.append(int(index))
+	playable.assign(playable_realm_provider.call())
 	sync_playable_realms(playable)
 
 func sync_playable_realms(playable_realms: Array[int]) -> void:
 	population_started = true
+	_next_refill = INF
+	_synced_phase = _phase()
 	for realm_index in monsters_by_realm.keys():
 		if not playable_realms.has(realm_index):
 			_clear_realm(realm_index)
@@ -92,11 +100,16 @@ func _spawn_missing_for_realm(realm_index: int) -> void:
 			slots[slot].queue_free()
 			slots[slot] = null
 	for slot in limit:
-		if is_instance_valid(slots[slot]) or elapsed < float(deadlines[slot]):
+		if is_instance_valid(slots[slot]):
+			continue
+		if elapsed < float(deadlines[slot]):
+			_next_refill = minf(_next_refill, float(deadlines[slot]))
 			continue
 		var monster := _spawn_monster(realm_index, slot, false)
 		if monster != null:
 			slots[slot] = monster
+		else:
+			_next_refill = elapsed
 
 func _spawn_monster(realm_index: int, slot: int, elite: bool) -> Node:
 	var points: Array = spawn_points_provider.call(realm_index)
@@ -115,6 +128,7 @@ func _spawn_monster(realm_index: int, slot: int, elite: bool) -> Node:
 	get_parent().add_child(monster)
 	monster.defeated.connect(_on_monster_defeated.bind(realm_index))
 	monsters_by_realm[realm_index].append(monster)
+	monster_spawned.emit(monster)
 	return monster
 
 func _choose_spawn_point(realm_index: int, points: Array) -> Vector2:
@@ -138,9 +152,11 @@ func _try_spawn_elite(realm_index: int) -> void:
 	if is_instance_valid(elite_by_realm.get(realm_index)):
 		return
 	if elapsed < float(elite_due.get(realm_index, 0.0)):
+		_next_refill = minf(_next_refill, float(elite_due[realm_index]))
 		return
 	var elite := _spawn_monster(realm_index, ecology_rng.randi_range(0, 1), true)
 	if elite == null:
+		_next_refill = elapsed
 		return
 	elite_by_realm[realm_index] = elite
 	AUDIO.sound(elite, "elite_appear")
@@ -183,10 +199,12 @@ func _on_monster_defeated(monster: Node, attacker: Node, soul_reward: int, realm
 	if monster.is_elite:
 		elite_by_realm.erase(realm_index)
 		elite_due[realm_index] = elapsed + ecology_rng.randf_range(ELITE_MIN, ELITE_MAX)
+		_next_refill = minf(_next_refill, float(elite_due[realm_index]))
 	else:
 		var slot: int = monster.spawn_slot
 		slots_by_realm[realm_index][slot] = null
 		refill_at_by_realm[realm_index][slot] = elapsed + ecology_rng.randf_range(RESPAWN_MIN, RESPAWN_MAX)
+		_next_refill = minf(_next_refill, float(refill_at_by_realm[realm_index][slot]))
 
 func _try_respawn_realm(realm_index: int) -> void:
 	if playable_realm_provider.is_valid() and playable_realm_provider.call().has(realm_index):

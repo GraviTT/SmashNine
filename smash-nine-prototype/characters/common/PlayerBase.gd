@@ -305,6 +305,12 @@ var hitstun_timer := 0.0
 ## show the stun status icon.
 var status_stun_timer := 0.0
 var hitstop_timer := 0.0
+const SHAKE_DURATION := 0.09
+var _visual_rng := RandomNumberGenerator.new()
+var _shake_time := 0.0
+var _shake_offset := Vector2.ZERO
+var _sprite_rest := Vector2.ZERO
+var _body_rest := Vector2.ZERO
 var current_attack_started_airborne := false
 ## Only an aerial J gets shorter recovery. Skills can use the same attack helper.
 var _air_basic_serial := -1
@@ -414,6 +420,7 @@ func _ready() -> void:
 	spawn_point = global_position
 	ai_controller.reset(global_position)
 	body.pivot_offset = body.size * 0.5
+	_body_rest = body.position
 	configure_character_sprite()
 	if is_instance_valid(character_sprite):
 		character_sprite.animation_changed.connect(_update_motion_overlay)
@@ -518,6 +525,9 @@ func _tick_lock(remaining: float, delta: float) -> float:
 	return 0.0 if remaining <= delta + 0.000001 else remaining - delta
 
 func _physics_process(delta: float) -> void:
+	if _shake_time > 0.0:
+		_shake_time = maxf(0.0, _shake_time - delta)
+		_apply_visual_shake()
 	if is_defeated or not is_realm_active:
 		return
 	# The gap between hits includes the freeze itself, at the current game speed.
@@ -2391,6 +2401,8 @@ func _apply_realm_active_state() -> void:
 	set_physics_process(true)
 
 func _begin_relocation() -> void:
+	_shake_time = 0.0
+	_apply_visual_shake()
 	relocation_epoch += 1
 	relocating.emit(self)
 	_grab_holder = null
@@ -2665,10 +2677,16 @@ func _play_float_text(text: String, color: Color) -> void:
 	tween.parallel().tween_property(label, "modulate:a", 0.0, 0.75)
 	tween.tween_callback(label.queue_free)
 
+func _match_fighters() -> Array[Node]:
+	var parent := get_parent()
+	if parent != null and parent.has_method("_get_all_combatants"):
+		return parent._get_all_combatants()
+	return get_tree().get_nodes_in_group(&"players")
+
 func _apply_player_soft_collision(delta: float) -> void:
 	if is_dummy or is_defeated:
 		return
-	for other in get_tree().get_nodes_in_group("players"):
+	for other in _match_fighters():
 		if other == self or not is_instance_valid(other) or other.is_defeated:
 			continue
 		if other.realm_index != realm_index or not other.is_realm_active:
@@ -2694,7 +2712,19 @@ func on_attack_landed(hit_position: Vector2, damage: float, base_knockback: floa
 	_spawn_hit_effect(hit_position, damage, base_knockback)
 	_spawn_hit_slash(hit_position, base_knockback)
 	var shake := clampf(base_knockback / 8500.0, 0.018, 0.055)
-	global_position += Vector2(randf_range(-shake, shake), randf_range(-shake, shake)) * 100.0
+	_shake_offset = Vector2(_visual_rng.randf_range(-shake, shake), _visual_rng.randf_range(-shake, shake)) * 100.0
+	_shake_time = SHAKE_DURATION
+	_apply_visual_shake()
+
+## Recompute from the authored anchors even if another hit or a form change interrupts the shake.
+func _apply_visual_shake() -> void:
+	if _shake_time <= 0.0:
+		_shake_offset = Vector2.ZERO
+	var offset := _shake_offset * (_shake_time / SHAKE_DURATION)
+	if is_instance_valid(character_sprite):
+		character_sprite.position = _sprite_rest + offset
+	if is_instance_valid(body):
+		body.position = _body_rest + offset
 
 func on_tagged_attack_landed(hit_tag: String) -> void:
 	character_on_tagged_attack_landed(hit_tag)
@@ -2770,18 +2800,16 @@ func _spawn_hit_effect(hit_position: Vector2, damage: float, base_knockback: flo
 	if source.has_method("attack_effect_name") and str(source.attack_effect_name()).begins_with("luna_brave"):
 		source_id = "luna_brave"
 	var spark_path := CHARACTER_HIT_SPARK_ART % source_id
-	var spark_sheet := SHEET_ART.original_texture(spark_path)
-	if spark_sheet == null:
+	var frames := EFFECT_STRIPS.hit_spark_frames(spark_path)
+	if frames == null:
 		spark_path = HIT_SPARK_ART
-		spark_sheet = SHEET_ART.original_texture(spark_path)
-	if spark_sheet != null:
+		frames = EFFECT_STRIPS.hit_spark_frames(spark_path)
+	if frames != null:
 		# Original 4-frame burst (48 px cells), sized like the old spark.
 		var burst := AnimatedSprite2D.new()
 		burst.name = "HitSpark_%s" % source_id
 		burst.set_meta("hit_spark_path", spark_path)
-		var frames := SHEET_FRAMES.create_frames()
-		var cell := spark_sheet.get_height()
-		SHEET_FRAMES.add_strip(frames, &"burst", spark_sheet, Vector2i(cell, cell), 0, 4, 44.0, false)
+		var cell := frames.get_frame_texture(&"burst", 0).get_height()
 		burst.sprite_frames = frames
 		burst.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		# The burst fills about twice spark_size whatever the file's cell size.
@@ -2819,7 +2847,6 @@ func _update_status_icon(delta: float) -> void:
 		return
 	status_stun_timer = maxf(status_stun_timer - delta, 0.0)
 	status_icon_phase = fmod(status_icon_phase + delta * 5.0, TAU)
-	status_icon.position = Vector2(0, STATUS_ICON_Y + sin(status_icon_phase) * 2.0)
 	var kind := ""
 	if status_stun_timer > 0.0 and hitstun_timer > 0.0:
 		kind = "stun"
@@ -2829,9 +2856,11 @@ func _update_status_icon(delta: float) -> void:
 		# The gold hourglass (CODEX-VFX-03 a): Frey's wave or a ward slows the walk.
 		kind = "slow"
 	if kind == "":
-		status_icon.visible = false
-		status_icon_kind = ""
+		if status_icon_kind != "":
+			status_icon.visible = false
+			status_icon_kind = ""
 		return
+	status_icon.position = Vector2(0, STATUS_ICON_Y + sin(status_icon_phase) * 2.0)
 	if kind != status_icon_kind:
 		status_icon.texture = SHEET_ART.original_texture(STATUS_ICON_ART % kind)
 		status_icon_kind = kind
@@ -2842,12 +2871,12 @@ func _spawn_hit_slash(hit_position: Vector2, base_knockback: float) -> void:
 	# A tapered streak (CODEX-ART-20, 160 px long) stretched to the length; the bar only without it.
 	var streak := EFFECT_STRIPS.spawn(get_parent(), "hit_streak", hit_position, Vector2(slash_length / 160.0, 1.0), false, 4)
 	if streak != null:
-		streak.rotation = randf_range(-0.45, 0.45)
+		streak.rotation = _visual_rng.randf_range(-0.45, 0.45)
 		return
 	var slash := ColorRect.new()
 	slash.size = Vector2(slash_length, 6.0 * GAME_SCALE.COMBAT)
 	slash.position = hit_position - slash.size * 0.5
-	slash.rotation = randf_range(-0.45, 0.45)
+	slash.rotation = _visual_rng.randf_range(-0.45, 0.45)
 	slash.color = Color(1.0, 1.0, 0.82, 0.86)
 	get_parent().add_child(slash)
 	var tween := slash.create_tween()
@@ -2862,8 +2891,8 @@ func set_character(data: Dictionary) -> void:
 	_update_visuals()
 
 func _find_human_player() -> Node:
-	for p in get_tree().get_nodes_in_group("players"):
-		if p != self and p.is_human and p.realm_index == realm_index and p.is_realm_active:
+	for p in _match_fighters():
+		if is_instance_valid(p) and p != self and p.is_human and p.realm_index == realm_index and p.is_realm_active:
 			return p
 	return null
 
@@ -2896,7 +2925,8 @@ func _apply_character_sprite_style() -> void:
 	if not is_instance_valid(character_sprite):
 		return
 	var style: Dictionary = _original_sheet_style() if uses_original_sheet else get_character_sprite_style()
-	character_sprite.position = style.get("position", Vector2(0, -32))
+	_sprite_rest = style.get("position", Vector2(0, -32))
+	_apply_visual_shake()
 	character_sprite.scale = style.get("scale", Vector2(2.0, 2.0))
 	character_sprite.texture_filter = style.get("filter", CanvasItem.TEXTURE_FILTER_NEAREST)
 

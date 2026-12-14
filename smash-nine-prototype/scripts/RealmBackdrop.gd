@@ -23,6 +23,18 @@ func configure(new_realm_size: Vector2, new_tile_size: Vector2, new_theme: Strin
 	queue_redraw()
 
 func _draw() -> void:
+	# All nine original far paintings are opaque, including their mirrored skirt.
+	# Only the outer margin can show through on wide displays. Prototype art still
+	# draws the complete procedural scene.
+	if has_meta("opaque_margin"):
+		var inset := float(get_meta("opaque_margin"))
+		var strip := margin - inset
+		var color := base_color.darkened(0.35)
+		for y: float in [-margin, realm_size.y + inset]:
+			draw_rect(Rect2(-margin, y, realm_size.x + margin * 2.0, strip), color)
+		for x: float in [-margin, realm_size.x + inset]:
+			draw_rect(Rect2(x, -inset, strip, realm_size.y + inset * 2.0), color)
+		return
 	draw_rect(Rect2(-Vector2.ONE * margin, realm_size + Vector2.ONE * margin * 2.0), base_color.darkened(0.35))
 	draw_rect(Rect2(Vector2.ZERO, realm_size), base_color)
 	var tiles_x := maxi(1, roundi(realm_size.x / tile_size.x))

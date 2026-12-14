@@ -3,6 +3,7 @@ extends Node
 ## comes back after RESPAWN_DELAY while its realm is still playable. The breaker gets
 ## the crystal's souls (concept panel 9: "소울 크리스탈 파괴").
 
+signal crystal_spawned(crystal: Node)
 const CRYSTAL_SCRIPT := preload("res://scripts/SoulCrystal.gd")
 const RESPAWN_DELAY := 25.0
 
@@ -43,6 +44,7 @@ func _spawn(realm_index: int) -> void:
 	get_parent().add_child(crystal)
 	crystal.broken.connect(_on_broken.bind(realm_index))
 	crystals[realm_index] = crystal
+	crystal_spawned.emit(crystal)
 
 func _on_broken(_crystal: Node, attacker: Node, realm_index: int) -> void:
 	# add_hunt_souls: Hunter (a soul card) pays half as many again for monsters and crystals.

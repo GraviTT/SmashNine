@@ -21,20 +21,26 @@ const BACKDROP_MARGIN := 320.0
 const PAINTED_SKIRT := 128.0
 
 var layout: REALM_LAYOUT
-## Portal countdown labels whose text Main refreshes every frame: [{"label": Label, "kind": "portal"}]
+## Portal countdown labels for the current wave.
 var countdown_displays: Array[Dictionary] = []
+var _realm_roots: Array[Node2D] = []
 var _dynamic_roots: Array[Node2D] = []
+var _states: Array[String] = []
 var _hazard_rects: Dictionary = {}
 
 func build(new_layout: REALM_LAYOUT, state_of: Callable, is_warning: Callable) -> void:
 	layout = new_layout
 	for child in get_children():
 		child.queue_free()
+	_realm_roots.clear()
 	_dynamic_roots.clear()
+	_states.clear()
 	_hazard_rects.clear()
 	for i in layout.realm_count():
 		var realm_root := Node2D.new()
 		realm_root.name = "Realm_%d_%s" % [i + 1, layout.get_realm(i).name]
+		_realm_roots.append(realm_root)
+		_states.append("")
 		add_child(realm_root)
 		var terrain := Node2D.new()
 		terrain.name = "Terrain"
@@ -47,14 +53,31 @@ func build(new_layout: REALM_LAYOUT, state_of: Callable, is_warning: Callable) -
 		_create_hazard_band(realm_root, i)
 	refresh_dynamic(state_of, is_warning)
 
+## -1 is the front end. Only Dynamic contains purely decorative looping animations.
+## Terrain must keep its collision bodies in the physics world in every realm.
+func set_viewed_realm(index: int) -> void:
+	visible = index >= 0
+	for i in _realm_roots.size():
+		var shown := i == index
+		_realm_roots[i].visible = shown
+		var dynamic := _dynamic_roots[i]
+		dynamic.process_mode = PROCESS_MODE_INHERIT if shown else PROCESS_MODE_DISABLED
+		if shown and _states[i] != "stable" and not dynamic.has_node("StateOverlay"):
+			_create_state_overlay(dynamic, i, _states[i])
+
 func refresh_dynamic(state_of: Callable, is_warning: Callable) -> void:
 	countdown_displays.clear()
 	for i in _dynamic_roots.size():
 		var dynamic := _dynamic_roots[i]
 		for child in dynamic.get_children():
+			dynamic.remove_child(child)
 			child.queue_free()
 		var state: String = state_of.call(i)
-		_create_state_overlay(dynamic, i, state)
+		_states[i] = state
+		# Do not tile hundreds of looping seals/cracks in inaccessible realms. A
+		# camera explicitly entering one will materialize its overlay on demand.
+		if dynamic.is_visible_in_tree() and state == "warning":
+			_create_state_overlay(dynamic, i, state)
 		if state == "stable" or state == "warning":
 			for portal in layout.get_portals(i, state_of):
 				var warned: bool = is_warning.call(portal.source) or is_warning.call(portal.destination)
@@ -148,6 +171,11 @@ func _add_painted_backdrop(parent: Node2D, realm_index: int, backdrop: Node2D) -
 		rect.size = realm_size
 		rect.stretch_mode = TextureRect.STRETCH_SCALE
 		rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		# The mirrored skirt already paints the entire opaque far layer. The
+		# translucent mid layer still needs both passes to retain its authored tint.
+		if layer == "bg_far":
+			rect.visible = false
+			backdrop.set_meta("opaque_margin", PAINTED_SKIRT)
 		rect.z_index = -19 + layers
 		rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		parent.add_child(rect)

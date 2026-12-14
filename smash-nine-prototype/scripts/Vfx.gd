@@ -6,6 +6,7 @@ extends RefCounted
 ## Basic attack and skill strips (assets/art/attack_vfx/, CODEX-ART-13) use the same calls.
 
 const ART_SETTINGS := preload("res://scripts/ArtSettings.gd")
+const SHEET_FRAMES := preload("res://characters/common/CharacterAnimation.gd")
 const DIR := "res://assets/art/vfx/%s.png"
 const ATTACK_DIR := "res://assets/art/attack_vfx/%s.png"
 const EFFECTS_DIR := "res://assets/art/effects/%s.png"
@@ -226,7 +227,7 @@ static func spawn(parent: Node, effect: String, at: Vector2, scale := Vector2.ON
 	if frames == null or parent == null:
 		return null
 	var spec: Array = SPECS[effect]
-	var ratio := size_ratio(effect)
+	var ratio := _frame_ratio(effect, frames)
 	var sprite := AnimatedSprite2D.new()
 	sprite.name = "Vfx_%s" % effect
 	sprite.add_to_group("vfx")
@@ -252,6 +253,23 @@ static func spawn(parent: Node, effect: String, at: Vector2, scale := Vector2.ON
 ## True when the effect art will draw (art present and the original style on).
 static func available(effect: String) -> bool:
 	return _frames(effect, false) != null
+
+## Hit sparks have their own four-cell contract. Keep a strong reference to
+## the strip between hits, but never let the cache override prototype mode.
+static func hit_spark_frames(path: String) -> SpriteFrames:
+	if not ART_SETTINGS.use_original():
+		return null
+	if _cache.has(path):
+		return _cache[path]
+	var sheet := ART_SETTINGS.original_texture(path)
+	if sheet == null:
+		_cache[path] = null
+		return null
+	var frames := SHEET_FRAMES.create_frames()
+	var cell := sheet.get_height()
+	SHEET_FRAMES.add_strip(frames, &"burst", sheet, Vector2i(cell, cell), 0, 4, 44.0, false)
+	_cache[path] = frames
+	return frames
 
 ## The strip's frames as separate textures (for tiling a beam), or an empty array.
 static func frame_textures(effect: String) -> Array[Texture2D]:
@@ -286,6 +304,7 @@ static func _frames(effect: String, loop: bool) -> SpriteFrames:
 		return _cache[key]
 	var texture := ART_SETTINGS.original_texture(_path(effect))
 	if texture == null:
+		_cache[key] = null
 		return null
 	var spec: Array = SPECS[effect]
 	var count := int(spec[0])
@@ -317,7 +336,9 @@ static func frame_width(effect: String) -> float:
 
 ## Real frame width over the authored one (2 for a strip redrawn twice as large).
 static func size_ratio(effect: String) -> float:
-	var frames := _frames(effect, false)
+	return _frame_ratio(effect, _frames(effect, false))
+
+static func _frame_ratio(effect: String, frames: SpriteFrames) -> float:
 	if frames == null or not AUTHORED_WIDTH.has(effect):
 		return 1.0
 	return float(frames.get_frame_texture(&"play", 0).get_width()) / float(AUTHORED_WIDTH[effect])

@@ -76,6 +76,9 @@ var _rng := RandomNumberGenerator.new()
 ## realm_index -> {"hazard": Dictionary, "phase": String, "timer": float, "next_in": float,
 ##                 "columns": Array[Rect2], "hit": Array[Node], "visuals": Array[Node]}
 var _realms: Dictionary = {}
+## Standalone previews have no camera. Main sends -1 for menus, then the viewed realm.
+const ALL_REALMS := -2
+var _viewed_realm := ALL_REALMS
 ## combatant -> seconds left before an attacker or a hit fighter can hide again
 var _revealed: Dictionary = {}
 ## combatant -> seconds before a moon gate may carry them again
@@ -108,6 +111,27 @@ func setup(new_layout: REALM_LAYOUT, new_state_of: Callable, match_seed: int) ->
 func register_combatant(combatant: Node) -> void:
 	if not combatants.has(combatant):
 		combatants.append(combatant)
+
+func set_viewed_realm(index: int) -> void:
+	_viewed_realm = index
+	visible = index != -1 and enabled
+	for realm_index: int in _realms:
+		_sync_visuals(realm_index)
+
+func _in_view(index: int) -> bool:
+	return _viewed_realm == ALL_REALMS or index == _viewed_realm
+
+func _sync_visuals(index: int) -> void:
+	var entry: Dictionary = _realms[index]
+	var shown := enabled and _in_view(index) and _is_playable(index)
+	for node in entry.visuals:
+		node.visible = shown
+	for node in entry.get("belt_nodes", []):
+		node.visible = shown
+	if shown and entry.has("belts"):
+		_draw_belts(entry)
+	if shown and entry.phase == "warning":
+		_pulse_visuals(entry)
 
 func get_hazard_text(realm_index: int) -> String:
 	if not _realms.has(realm_index):
@@ -148,11 +172,12 @@ func _update_traction() -> void:
 		if not is_instance_valid(combatant):
 			continue
 		var traction := 1.0
-		if enabled and _realms.has(combatant.realm_index) and _is_playable(combatant.realm_index):
+		if enabled and _realms.has(combatant.realm_index):
 			var hazard: Dictionary = _realms[combatant.realm_index].hazard
-			if str(hazard.type) == "ice":
+			if hazard.type == "ice" and _is_playable(combatant.realm_index):
 				traction = float(hazard.get("traction", 1.0))
-		combatant.ground_traction = traction
+		if combatant.ground_traction != traction:
+			combatant.ground_traction = traction
 
 func get_bushes(realm_index: int) -> Array:
 	return _realms[realm_index].get("bushes", []) if _realms.has(realm_index) else []
@@ -167,17 +192,18 @@ func _update_concealment(delta: float) -> void:
 			left = float(_bush_hazard(combatant.realm_index).get("reveal", 0.8))
 		_revealed[combatant] = left
 		var hidden := false
-		if enabled and left <= 0.0 and not combatant.is_defeated and _is_playable(combatant.realm_index):
+		var in_bush_realm: bool = _realms.has(combatant.realm_index) and _realms[combatant.realm_index].has("bushes")
+		if enabled and in_bush_realm and left <= 0.0 and not combatant.is_defeated and _is_playable(combatant.realm_index):
 			var body_point: Vector2 = combatant.global_position + Vector2(0, -24)
 			for bush in get_bushes(combatant.realm_index):
 				hidden = hidden or (bush as Rect2).has_point(body_point)
 		combatant.set_concealed(hidden)
 	for realm_index in _realms:
 		var entry: Dictionary = _realms[realm_index]
-		if entry.has("bushes"):
+		if entry.has("bushes") and _in_view(realm_index):
 			var show := enabled and _is_playable(realm_index)
 			for node in entry.visuals:
-				if is_instance_valid(node):
+				if is_instance_valid(node) and node.visible != show:
 					node.visible = show
 
 func _bush_hazard(realm_index: int) -> Dictionary:
@@ -234,7 +260,8 @@ func _advance_timed(realm_index: int, entry: Dictionary, delta: float) -> void:
 				_start_warning(realm_index)
 		"warning":
 			entry.timer = float(entry.timer) - delta
-			_pulse_visuals(entry)
+			if _in_view(realm_index):
+				_pulse_visuals(entry)
 			if entry.timer <= 0.0:
 				_start_active(realm_index)
 		"active":
@@ -300,6 +327,8 @@ func _start_warning(realm_index: int) -> void:
 			for end_x in [rect.position.x, rect.end.x - 24.0]:
 				entry.visuals.append(_particles(Rect2(end_x, rect.position.y, 24.0, rect.size.y), Color(0.45, 0.9, 0.4, 0.9), 12, 0.6, 60.0, false))
 
+	_sync_visuals(realm_index)
+
 func _start_active(realm_index: int) -> void:
 	var entry: Dictionary = _realms[realm_index]
 	_clear_visuals(entry)
@@ -337,6 +366,9 @@ func _start_active(realm_index: int) -> void:
 		"quake":
 			entry.timer = 0.0
 			_quake(realm_index, entry.hazard)
+			shake_requested.emit(realm_index, 9.0, 0.45)
+			if not _in_view(realm_index):
+				return
 			for platform in _platform_rects(realm_index):
 				var top: Rect2 = platform
 				_particles(Rect2(top.position.x, top.position.y - 4.0, top.size.x, 4.0), Color(0.82, 0.72, 0.55, 0.85), clampi(int(top.size.x / 18.0), 6, 40), 0.7, 160.0, true).finished.connect(_free_finished)
@@ -345,7 +377,7 @@ func _start_active(realm_index: int) -> void:
 				for index in bursts:
 					var burst_x := top.position.x + top.size.x * (float(index) + 0.5) / float(bursts)
 					VFX.spawn(self, "quake_impact", Vector2(burst_x, top.position.y + 1.0), Vector2.ONE, false, 3, Color.WHITE, true)
-			shake_requested.emit(realm_index, 9.0, 0.45)
+	_sync_visuals(realm_index)
 
 func _end(realm_index: int) -> void:
 	var entry: Dictionary = _realms[realm_index]
@@ -418,27 +450,15 @@ func _update_belts(delta: float) -> void:
 		var running := enabled and _is_playable(realm_index)
 		var direction := float(entry.belt_dir)
 		var speed := float(entry.hazard.get("speed", 90.0))
-		for node in entry.belt_nodes:
-			if is_instance_valid(node):
-				node.visible = running
+		if _in_view(realm_index):
+			for node in entry.belt_nodes:
+				if is_instance_valid(node) and node.visible != running:
+					node.visible = running
 		if not running:
 			continue
 		entry.belt_scroll = fposmod(float(entry.belt_scroll) + direction * speed * delta, BELT_CHEVRON_SPACING)
-		for node in entry.belt_nodes:
-			if not is_instance_valid(node):
-				continue
-			var chevrons: Node2D = node.get_node("Chevrons")
-			var width: float = (node.get_child(0) as ColorRect).size.x
-			for index in chevrons.get_child_count():
-				var chevron: Node2D = chevrons.get_child(index)
-				var x := float(index) * BELT_CHEVRON_SPACING + float(entry.belt_scroll)
-				# Off the belt it turns clear instead of hidden: a Polygon2D shown again redraws, and
-				# Godot 4.7 redraws an unchanged shape by updating its mesh in place, which WebGL
-				# refuses ("bindBuffer: element array buffers can not be bound to a different
-				# target", a few times a second per belt; quality track 4, 2026-11-27).
-				chevron.self_modulate.a = 1.0 if x >= 4.0 and x <= width - 4.0 else 0.0
-				chevron.position = Vector2(x, BELT_HEIGHT * 0.5)
-				chevron.scale.x = direction
+		if _in_view(realm_index):
+			_draw_belts(entry)
 		for combatant in _fighters_in(realm_index):
 			if not combatant.is_on_floor():
 				continue
@@ -448,6 +468,18 @@ func _update_belts(delta: float) -> void:
 				if feet.x >= rect.position.x and feet.x <= rect.end.x and absf(feet.y - rect.position.y) <= 8.0:
 					combatant.global_position.x += direction * speed * delta
 					break
+
+func _draw_belts(entry: Dictionary) -> void:
+	for node in entry.belt_nodes:
+		var chevrons: Node2D = node.get_node("Chevrons")
+		var width: float = (node.get_child(0) as ColorRect).size.x
+		for index in chevrons.get_child_count():
+			var chevron: Node2D = chevrons.get_child(index)
+			var x := float(index) * BELT_CHEVRON_SPACING + float(entry.belt_scroll)
+			# Use alpha at the ends: re-showing a Polygon2D rebuilds a WebGL mesh.
+			chevron.self_modulate.a = 1.0 if x >= 4.0 and x <= width - 4.0 else 0.0
+			chevron.position = Vector2(x, BELT_HEIGHT * 0.5)
+			chevron.scale.x = entry.belt_dir
 
 func get_belt_direction(realm_index: int) -> float:
 	return float(_realms[realm_index].get("belt_dir", 0.0)) if _realms.has(realm_index) else 0.0
@@ -642,13 +674,7 @@ func _pick_columns(realm_index: int, hazard: Dictionary) -> Array[Rect2]:
 
 ## Platform rectangles in world space (top edge = standing height).
 func _platform_rects(realm_index: int) -> Array[Rect2]:
-	var rects: Array[Rect2] = []
-	var origin: Vector2 = layout.get_origin(realm_index)
-	for offset in layout.tile_offsets(realm_index):
-		for platform in layout.get_realm(realm_index).platforms:
-			var size: Vector2 = platform.size
-			rects.append(Rect2(origin + offset + platform.center - size * 0.5, size))
-	return rects
+	return layout.get_platform_rects(realm_index)
 
 func _next_interval(hazard: Dictionary) -> float:
 	var interval: Array = hazard.get("interval", [10.0, 10.0])

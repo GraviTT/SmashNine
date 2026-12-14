@@ -94,6 +94,7 @@ var camera: Camera2D
 var realm_monster_spawner: Node
 var soul_crystal_spawner: Node
 var characters := CHARACTER_REGISTRY.get_characters()
+var _character_ids := CHARACTER_REGISTRY.get_character_ids()
 
 var players: Array[Node] = []
 var spectate_target: Node
@@ -103,14 +104,29 @@ var match_over := false
 var current_map_index := CENTRAL_REALM_INDEX
 var spawn_points: Array[Vector2] = []
 var active_portals: Array[Dictionary] = []
+var _portal_cache: Dictionary = {}
+var _last_warning_sec := -1
+var _last_realm_index := -1
+var _last_hazards_enabled := false
+var _last_phase := ""
+var _last_speed := -1
+var _phase_text := ""
+var _alive_counts: Dictionary = {}
+var _alive_total := 0
+var _counts_dirty := true
+var _last_hazard_phase := ""
+var _hazard_warning := ""
 var offscreen_ai_realm_step_timer := 0.0
 var shake_time := 0.0
 var shake_strength := 0.0
 var _shake_rng := RandomNumberGenerator.new()
 ## Bots' body types, separate from the global RNG so it does not shift seeded matches.
 var _body_rng := RandomNumberGenerator.new()
+var _roster_rng := RandomNumberGenerator.new()
+var _previous_low_usage := false
 
 func _ready() -> void:
+	_previous_low_usage = OS.low_processor_usage_mode
 	AUDIO.install(self).watch(self)
 	GAME_SPEED.load_saved()
 	LANGUAGE.load_saved()
@@ -165,6 +181,8 @@ func _ready() -> void:
 			_start_match("" if bots_only else last_character_id)
 
 func _exit_tree() -> void:
+	if OS.has_feature("web"):
+		OS.low_processor_usage_mode = _previous_low_usage
 	GAME_SPEED.reset_engine()
 
 func _create_director() -> void:
@@ -179,6 +197,8 @@ func _create_director() -> void:
 	add_child(director)
 	director.setup(layout)
 	director.realm_state_changed.connect(_on_realm_state_changed)
+	director.realm_states_updated.connect(_refresh_realm_visuals)
+	director.phase_changed.connect(_apply_phase_rules.unbind(1))
 	director.announcement.connect(_show_message)
 	director.combatant_relocated.connect(_on_combatant_relocated)
 	director.match_finished.connect(_on_match_finished)
@@ -197,11 +217,13 @@ func _create_realm_monster_spawner() -> void:
 	add_child(realm_monster_spawner)
 	realm_monster_spawner.configure(Callable(layout, "get_spawn_points"), Callable(director, "get_playable_indices"), Callable(director, "get_phase_name"), match_seed)
 	realm_monster_spawner.announcement.connect(_show_message)
+	realm_monster_spawner.monster_spawned.connect(_update_actor_view)
 	soul_crystal_spawner = Node.new()
 	soul_crystal_spawner.name = "SoulCrystalSpawner"
 	soul_crystal_spawner.set_script(SOUL_CRYSTAL_SPAWNER_SCRIPT)
 	add_child(soul_crystal_spawner)
 	soul_crystal_spawner.configure(Callable(layout, "get_spawn_points"), Callable(director, "get_playable_indices"), match_seed)
+	soul_crystal_spawner.crystal_spawned.connect(_update_actor_view)
 
 func _create_camera() -> void:
 	camera = Camera2D.new()
@@ -215,6 +237,7 @@ func _create_camera() -> void:
 func _create_hud() -> void:
 	hud = MATCH_HUD_SCRIPT.new()
 	add_child(hud)
+	hud.rebuild_minimap(layout, director, current_map_index)
 	if player_count == 8:
 		player_count = session_player_count
 	hud.bot_panel_wanted = session_bot_panel
@@ -227,11 +250,13 @@ func _create_hud() -> void:
 
 func _create_world() -> void:
 	world = REALM_WORLD_SCRIPT.new()
+	world.visible = false
 	world.name = "World"
 	add_child(world)
 	move_child(world, 0)
 	world.build(layout, Callable(director, "get_state"), Callable(director, "is_warning"))
 	hazards = REALM_HAZARDS_SCRIPT.new()
+	hazards.visible = false
 	hazards.name = "RealmHazards"
 	hazards.z_index = 2
 	world.add_child(hazards)
@@ -375,7 +400,9 @@ func _process(delta: float) -> void:
 	if not match_over and (not is_instance_valid(story_session) or story_session.accepts_gameplay()):
 		director.advance(delta)
 		hazards.advance(delta)
-		_apply_phase_rules()
+		if director.phase == MATCH_DIRECTOR_SCRIPT.PHASE_SUDDEN_DEATH:
+			var band := director.get_sudden_death_band()
+			world.set_hazard_band(CENTRAL_REALM_INDEX, band.x, band.y)
 		_update_offscreen_ai_realm_movement()
 		_handle_portal_input()
 		_handle_card_input()
@@ -383,19 +410,15 @@ func _process(delta: float) -> void:
 	_update_hud()
 
 func _apply_phase_rules() -> void:
-	var ringout_damage: float = director.get_ringout_damage()
-	var damage_scale: float = director.get_combat_damage_scale()
-	var recovery_rate: float = director.get_recovery_rate()
-	var aggression: float = director.get_bot_aggression()
 	for combatant in players:
 		if is_instance_valid(combatant):
-			combatant.ringout_damage = ringout_damage
-			combatant.incoming_damage_scale = director.get_combat_damage_scale_for(combatant) if director.has_method("get_combat_damage_scale_for") else damage_scale
-			combatant.recovery_rate = recovery_rate
-			combatant.ai_aggression = aggression
-	var band: Vector2 = director.get_sudden_death_band()
-	if director.phase == MATCH_DIRECTOR_SCRIPT.PHASE_SUDDEN_DEATH:
-		world.set_hazard_band(CENTRAL_REALM_INDEX, band.x, band.y)
+			_apply_combatant_rules(combatant)
+
+func _apply_combatant_rules(combatant: Node) -> void:
+	combatant.ringout_damage = director.get_ringout_damage()
+	combatant.incoming_damage_scale = director.get_combat_damage_scale_for(combatant) if director.has_method("get_combat_damage_scale_for") else director.get_combat_damage_scale()
+	combatant.recovery_rate = director.get_recovery_rate()
+	combatant.ai_aggression = director.get_bot_aggression()
 
 ## Returns true when the scene is being reloaded and this frame must stop.
 func _handle_global_input() -> bool:
@@ -419,15 +442,14 @@ func _handle_global_input() -> bool:
 		_reload_frontend("story_stage")
 		return true
 	if not match_started:
-		var ids := CHARACTER_REGISTRY.get_character_ids()
-		if hud.frontend.screen in ["title", "select"]:
-			for index in mini(CHOOSE_ACTIONS.size(), ids.size()):
+		if hud.frontend.screen == "title" or hud.frontend.screen == "select":
+			for index in mini(CHOOSE_ACTIONS.size(), _character_ids.size()):
 				if Input.is_action_just_pressed(CHOOSE_ACTIONS[index]):
-					hud.frontend.selected_id = ids[index]
+					hud.frontend.selected_id = _character_ids[index]
 					if hud.frontend.screen == "select" and hud.frontend.select_mode == "practice":
 						_reload_frontend("practice")
 						return true
-					_start_match(ids[index])
+					_start_match(_character_ids[index])
 					return false
 		if Input.is_action_just_pressed("toggle_body"):
 			human_body = BODY_TYPES[(BODY_TYPES.find(human_body) + 1) % BODY_TYPES.size()]
@@ -481,18 +503,26 @@ func get_winner() -> Node:
 	return director.winner
 
 func _on_realm_state_changed(_realm_index: int, _state: String) -> void:
+	# An exit can change in any neighbour. Do not expose stale routes to signal listeners.
+	_portal_cache.clear()
+
+func _refresh_realm_visuals() -> void:
 	world.refresh_dynamic(Callable(director, "get_state"), Callable(director, "is_warning"))
+	_last_warning_sec = -1
 	if not is_instance_valid(story_session):
-		realm_monster_spawner.sync_playable_realms(director.get_playable_indices())
-		soul_crystal_spawner.sync_playable_realms(director.get_playable_indices())
+		var playable := director.get_playable_indices()
+		realm_monster_spawner.sync_playable_realms(playable)
+		soul_crystal_spawner.sync_playable_realms(playable)
 	active_portals = _get_portals_for_realm(current_map_index)
 	hud.rebuild_minimap(layout, director, current_map_index)
 	_sync_combatant_visibility()
 
 func _on_combatant_relocated(combatant: Node, realm_index: int) -> void:
+	_counts_dirty = true
 	# The collapse marked fighters in the falling realm inactive before moving them: they play
 	# on in the realm they land in (otherwise a fighter caught at 4:00 froze for good).
 	combatant.set_realm_active(director.is_playable(realm_index))
+	_update_actor_view(combatant)
 	if combatant == _get_human_player():
 		_show_message(tr("Caught in the collapse! Thrown into %s.") % tr(str(layout.get_realm(realm_index).name)))
 
@@ -500,11 +530,35 @@ func _on_combatant_relocated(combatant: Node, realm_index: int) -> void:
 
 func _set_map(index: int) -> void:
 	current_map_index = clampi(index, 0, layout.realm_count() - 1)
+	# The static front end only needs another draw when input or layout changes.
+	# Restore the engine's normal render policy for every gameplay mode.
+	if OS.has_feature("web"):
+		camera.enabled = match_started
+		OS.low_processor_usage_mode = _previous_low_usage if match_started else true
+	_counts_dirty = true
+	world.set_viewed_realm(current_map_index if match_started else -1)
+	hazards.set_viewed_realm(current_map_index if match_started else -1)
+	for actor in _get_all_combatants():
+		_update_actor_view(actor)
+	for group in [&"realm_monsters", &"soul_crystals"]:
+		for actor in get_tree().get_nodes_in_group(group):
+			if actor.get_parent() == self:
+				_update_actor_view(actor)
 	spawn_points = layout.get_spawn_points(current_map_index)
 	camera.global_position = _get_camera_target()
 	camera.reset_smoothing()
 	active_portals = _get_portals_for_realm(current_map_index)
-	hud.rebuild_minimap(layout, director, current_map_index)
+	hud.set_minimap_focus(current_map_index)
+
+## Never toggle collisions or processing just because the camera moved.
+func _update_actor_view(actor: Node) -> void:
+	if not is_instance_valid(actor) or actor.is_queued_for_deletion():
+		return
+	if actor.is_in_group(&"players") and actor.is_defeated:
+		if actor.realm_index != current_map_index:
+			actor.visible = false
+		return
+	actor.visible = match_started and actor.is_realm_active and actor.realm_index == current_map_index
 
 func _update_camera_follow() -> void:
 	var focus := _get_focus_player()
@@ -554,24 +608,38 @@ func _is_in_view(combatant: Node) -> bool:
 
 # --- Combatants ---
 
-## Two fighters per realm: corner realms for up to 8, all outer realms beyond (D7).
-## Realm slot k seats characters k and k+1 of the roster (rotated so P1 keeps their
-## pick), so every opening pair is a different match-up and no pair is a mirror.
-func _spawn_players(human_character_id: String) -> void:
+## Draw without replacement until every fighter has a seat. Array.shuffle() uses
+## the global stream, so draw the permutation with the match's roster RNG.
+func _opening_roster(human_character_id: String) -> Array[String]:
+	_roster_rng.seed = match_seed
 	var ids := CHARACTER_REGISTRY.get_character_ids()
+	var remaining := ids.duplicate()
+	var roster: Array[String] = []
+	if remaining.has(human_character_id):
+		roster.append(human_character_id)
+		remaining.erase(human_character_id)
+	while roster.size() < player_count:
+		if remaining.is_empty():
+			remaining = ids.duplicate()
+		var pick := _roster_rng.randi_range(0, remaining.size() - 1)
+		# An odd-sized roster can start the next permutation mid-pair.
+		if roster.size() % 2 == 1 and remaining.size() > 1 and remaining[pick] == roster.back():
+			pick = (pick + _roster_rng.randi_range(1, remaining.size() - 1)) % remaining.size()
+		roster.append(remaining.pop_at(pick))
+	return roster
+
+## Two fighters per realm: corner realms for up to 8, all outer realms beyond (D7).
+func _spawn_players(human_character_id: String) -> void:
+	var roster := _opening_roster(human_character_id)
 	var start_realms: Array[int] = layout.get_corner_indices()
 	if player_count > start_realms.size() * 2:
 		start_realms.append_array(layout.get_edge_indices())
 	start_realms.shuffle()
 	var used_points: Dictionary = {}
-	# Bots-only matches rotate the roster by seed, so with five characters and eight seats
-	# every character gets the double seat across seeds.
-	var first_id := maxi(ids.find(human_character_id), 0) if human_character_id != "" else posmod(match_seed, ids.size())
 	for i in player_count:
 		var slot := (i / 2) % start_realms.size()
-		var seat := i % 2
 		var realm_index := start_realms[slot]
-		var character_id: String = ids[(first_id + slot + seat) % ids.size()]
+		var character_id := roster[i]
 		var human := i == 0 and not bots_only
 		_add_player(character_id, human, _take_spawn_point(realm_index, used_points), realm_index, _pick_body(character_id, human))
 	# Fighters sharing a name take a number after it in seat order (Nova 1, Nova 2; P1 counts but
@@ -619,6 +687,9 @@ func _add_player(character_id: String, human: bool, position: Vector2, realm_ind
 	if not is_instance_valid(practice_session):
 		soul_growth.register_player(player)
 	players.append(player)
+	_counts_dirty = true
+	_apply_combatant_rules(player)
+	_update_actor_view(player)
 	return player
 
 ## Ultimates on screen (or P1's anywhere) get the face cut-in, a flash and a shake.
@@ -641,20 +712,29 @@ func _get_human_player() -> Node:
 	return null
 
 func _get_all_combatants() -> Array[Node]:
-	var combatants: Array[Node] = []
-	for player in players:
-		combatants.append(player)
-	if is_instance_valid(dummy):
-		combatants.append(dummy)
+	# Shared in seat order. Consumers must not change this list.
+	if not is_instance_valid(dummy):
+		return players
+	var combatants := players.duplicate()
+	combatants.append(dummy)
 	return combatants
 
+## The spawner keeps live monsters in scene order, including replacements and
+## elites. Story and practice create their own enemies outside that spawner.
+func get_ai_monsters_for_realm(realm_index: int) -> Array:
+	if not realm_monster_spawner.population_started:
+		return get_tree().get_nodes_in_group(&"realm_monsters")
+	return realm_monster_spawner.monsters_by_realm.get(realm_index, [])
+
 func _sync_combatant_visibility() -> void:
+	_counts_dirty = true
 	for combatant in _get_all_combatants():
 		if is_instance_valid(combatant):
 			combatant.set_realm_active(director.is_playable(combatant.realm_index))
+			_update_actor_view(combatant)
 
 func _count_alive_by_realm() -> Dictionary:
-	var counts: Dictionary = {}
+	var counts := {}
 	for combatant in director.get_alive_combatants():
 		counts[combatant.realm_index] = int(counts.get(combatant.realm_index, 0)) + 1
 	return counts
@@ -677,7 +757,9 @@ func _on_soul_offer_closed(player: Node, card: Dictionary, auto_picked: bool) ->
 # --- Portals ---
 
 func _get_portals_for_realm(realm_index: int) -> Array[Dictionary]:
-	return layout.get_portals(realm_index, Callable(director, "get_state"))
+	if not _portal_cache.has(realm_index):
+		_portal_cache[realm_index] = layout.get_portals(realm_index, Callable(director, "get_state"))
+	return _portal_cache[realm_index]
 
 func _handle_portal_input() -> void:
 	if not Input.is_action_just_pressed(PORTAL_USE_ACTION):
@@ -793,23 +875,45 @@ func _update_hud() -> void:
 		# A hidden panel (F4, menus, results) drops its rows unread, so they are not built.
 		if hud.bot_panel.visible:
 			hud.update_bot_panel(_bot_panel_rows())
-	var phase_name: String = tr(director.get_phase_name())
-	if GAME_SPEED.percent() != 100:
-		phase_name += tr("   %d%% speed") % GAME_SPEED.percent()
-	hud.set_clock(phase_name, director.match_elapsed, director.get_next_event_label(), director.get_next_event_in())
-	hud.set_status(director.get_alive_combatants().size(), players.size(), _get_focus_player())
-	hud.update_skill_bar(_get_focus_player(), get_process_delta_time())
-	hud.update_minimap_labels(director, _count_alive_by_realm())
+	var phase := director.get_phase_name()
+	var speed := GAME_SPEED.percent()
+	if phase != _last_phase or speed != _last_speed:
+		_last_phase = phase
+		_last_speed = speed
+		_phase_text = tr(phase)
+		if speed != 100:
+			_phase_text += tr("   %d%% speed") % speed
+	hud.set_clock(_phase_text, director.match_elapsed, director.get_next_event_label(), director.get_next_event_in())
+	if _counts_dirty:
+		_counts_dirty = false
+		_alive_counts = _count_alive_by_realm()
+		_alive_total = 0
+		for count: int in _alive_counts.values():
+			_alive_total += count
+		hud.update_minimap_labels(director, _alive_counts)
+	var focus := _get_focus_player()
+	hud.set_status(_alive_total, players.size(), focus)
+	hud.update_skill_bar(focus, get_process_delta_time())
 	var seconds_left: int = director.get_warning_seconds_left()
-	for display in world.countdown_displays:
-		var label: Label = display.label
-		if is_instance_valid(label):
-			label.text = tr("%ds") % seconds_left
-	var realm: Dictionary = layout.get_realm(current_map_index)
-	var hazard_text: String = hazards.get_hazard_text(current_map_index) if hazards.enabled else ""
-	hud.set_realm_title("%s  -  %s" % [tr(str(realm.name)), tr(str(realm.subtitle))], realm.accent, hazard_text)
+	if seconds_left != _last_warning_sec:
+		_last_warning_sec = seconds_left
+		if not world.countdown_displays.is_empty():
+			var countdown := tr("%ds") % seconds_left
+			for display in world.countdown_displays:
+				display.label.text = countdown
+	var changed := current_map_index != _last_realm_index or hazards.enabled != _last_hazards_enabled
+	if changed:
+		_last_realm_index = current_map_index
+		_last_hazards_enabled = hazards.enabled
+		var realm := layout.get_realm(current_map_index)
+		var hazard_text := hazards.get_hazard_text(current_map_index) if hazards.enabled else ""
+		hud.set_realm_title(tr(str(realm.name)), realm.accent, hazard_text)
+	var hazard_phase := hazards.get_phase(current_map_index)
+	if changed or hazard_phase != _last_hazard_phase:
+		_last_hazard_phase = hazard_phase
+		_hazard_warning = hazards.get_warning_text(current_map_index)
 	hud.tick_info(get_process_delta_time())
-	hud.set_warning_banner(seconds_left if director.is_warning(current_map_index) and not match_over else -1, hazards.get_warning_text(current_map_index) if not match_over else "")
+	hud.set_warning_banner(seconds_left if director.is_warning(current_map_index) and not match_over else -1, _hazard_warning if not match_over else "")
 	var human := _get_human_player()
 	var offer: Dictionary = soul_growth.get_offer(human) if is_instance_valid(human) else {}
 	if is_instance_valid(practice_session):
@@ -826,7 +930,8 @@ func _update_hud() -> void:
 	if hud.debug_label.visible:
 		_update_debug_text()
 	# After everything the HUD wrote this frame: the names of the device in use (PadGlyphs).
-	PAD_GLYPHS.apply(hud, PAD_GLYPHS.pad_in_use)
+	if PAD_GLYPHS.pad_in_use:
+		PAD_GLYPHS.apply(hud, true)
 
 ## One row per fighter for the live bot panel: who, where, HP, and for bots what they are
 ## trying to do right now (EnemyAI.debug_snapshot). Fighters outside the shown realm dim.
@@ -889,6 +994,7 @@ func _show_message(text: String) -> void:
 	hud.show_message(text)
 
 func _on_player_defeated(player: Node, attacker: Node) -> void:
+	_counts_dirty = true
 	# Nobody is eliminated in practice; PracticeSession says the fighter stands up again.
 	if is_instance_valid(practice_session):
 		return

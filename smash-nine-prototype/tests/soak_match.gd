@@ -114,6 +114,7 @@ func _collect_result(finished_early: bool) -> Dictionary:
 		"seconds_simulated": snappedf(main.director.match_elapsed, 0.1),
 		"match_over": finished_early,
 		"winner": winner,
+		"reason": main.director.finish_reason,
 		"players": main.players.size(),
 		"defeats": defeats,
 		"defeats_by_player": defeats_by_player,

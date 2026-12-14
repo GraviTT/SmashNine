@@ -37,7 +37,13 @@ $tests += @("test_freed_targets")
 $tests += @("test_gamepad")
 $tests += @("test_fighter_names")
 $tests += @("test_phase15_state_integrity", "test_phase15_combat_input")
+$tests += @("test_phase15_rng_perf")
 $failed = @()
+$missing = 0
+$executed = 0
+$passed = 0
+$total = $tests.Count
+if (-not $SkipSoak) { $total += $SoakRuns }
 $certificateNoise = 0
 
 function Invoke-Godot([string[]]$GodotArgs) {
@@ -67,6 +73,16 @@ function Get-EngineErrors([string]$Text) {
 	return @($Text -split "`n" | Where-Object { $_ -match '^\s*(SCRIPT ERROR|ERROR|Parse Error)' -and $_.Trim() -ne 'ERROR: Failed to read the root certificate store.' })
 }
 
+function Test-SoakFinished([string]$Summary) {
+	if ($Summary -notmatch '^SOAK_RESULT\s+(.+)$') { return $false }
+	try { $data = $Matches[1] | ConvertFrom-Json -ErrorAction Stop }
+	catch { return $false }
+	if ($data.match_over -isnot [bool] -or -not $data.match_over -or $data.PSObject.Properties.Name -notcontains "winner") { return $false }
+	# soak_match serializes a null winner as an empty name. Only a simultaneous KO is a draw.
+	if ($null -eq $data.winner -or ($data.winner -is [string] -and $data.winner -ceq "")) { return $data.reason -ceq "double KO" }
+	return $data.winner -is [string] -and -not [string]::IsNullOrWhiteSpace($data.winner) -and $data.reason -cne "double KO"
+}
+
 if ($needsImport) {
 	# Godot loads the translation list before it imports the CSVs, so this first import
 	# reports the tables it is about to create as missing. That output is not a test
@@ -83,7 +99,13 @@ if ($needsImport) {
 }
 
 foreach ($test in $tests) {
-	if (-not (Test-Path (Join-Path $project "tests\$test.gd"))) { continue }
+	if (-not (Test-Path -LiteralPath (Join-Path $project "tests\$test.gd") -PathType Leaf)) {
+		$missing++
+		$failed += $test
+		Write-Output "MISSING / FAIL tests/$test.gd"
+		continue
+	}
+	$executed++
 	$result = Invoke-Godot @("--headless", "--path", ".", "-s", "tests/$test.gd")
 	$errors = Get-EngineErrors $result.Output
 	$certificateNoise += @($result.Output -split "`n" | Where-Object { $_.Trim() -eq "ERROR: Failed to read the root certificate store." }).Count
@@ -92,6 +114,7 @@ foreach ($test in $tests) {
 		Write-Output "FAIL $test (exit $($result.Code))"
 		$result.Output -split "`n" | Select-Object -Last 25 | ForEach-Object { Write-Output "    $_" }
 	} else {
+		$passed++
 		$last = ($result.Output -split "`n" | Where-Object { $_.Trim() -ne "" -and $_ -notmatch '^Godot Engine|^\s*at: get_system_ca_certificates' -and $_.Trim() -ne 'ERROR: Failed to read the root certificate store.' } | Select-Object -Last 1)
 		Write-Output "PASS $test  $last"
 	}
@@ -100,20 +123,31 @@ foreach ($test in $tests) {
 if (-not $SkipSoak) {
 	for ($run = 1; $run -le $SoakRuns; $run++) {
 		$seed = 1000 + $run
+		if (-not (Test-Path -LiteralPath (Join-Path $project "tests\soak_match.gd") -PathType Leaf)) {
+			$missing++
+			$failed += "soak#$run"
+			Write-Output "MISSING / FAIL tests/soak_match.gd (run $run)"
+			continue
+		}
+		$executed++
 		$result = Invoke-Godot @("--headless", "--path", ".", "--fixed-fps", "60", "-s", "tests/soak_match.gd", "--", "--seconds=$SoakSeconds", "--seed=$seed")
+		$certificateNoise += @($result.Output -split "`n" | Where-Object { $_.Trim() -eq "ERROR: Failed to read the root certificate store." }).Count
 		$errors = Get-EngineErrors $result.Output
 		$summary = ($result.Output -split "`n" | Where-Object { $_ -match '^SOAK_RESULT' } | Select-Object -Last 1)
-		$finished = $summary -and $summary.Contains('"match_over":true') -and -not $summary.Contains('"winner":""')
+		$finished = Test-SoakFinished $summary
 		if ($result.Code -ne 0 -or $errors.Count -gt 0 -or -not $finished) {
 			$failed += "soak#$run"
 			Write-Output "FAIL soak run $run seed $seed (exit $($result.Code), $($errors.Count) engine errors)"
 			$errors | Select-Object -First 10 | ForEach-Object { Write-Output "    $_" }
 		} else {
+			$passed++
 			Write-Output "PASS soak run $run seed $seed  $summary"
 		}
 	}
 }
 
+# Missing entries count as failures, not executions. Each requested soak counts once.
+Write-Output "Total: $total / Executed: $executed / Passed: $passed / Failed: $($failed.Count) / Missing: $missing"
 if ($failed.Count -gt 0) {
 	Write-Output "FAILED: $($failed -join ', ')"
 	exit 1

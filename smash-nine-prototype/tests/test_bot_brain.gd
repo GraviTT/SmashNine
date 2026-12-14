@@ -86,15 +86,23 @@ func _test_no_dive_over_void() -> void:
 	foe.queue_free()
 	await process_frame
 
+## Let gravity put the defender on the floor without the AI walking past the
+## attacker or committing to a random attack before the scripted swing.
+func _settle_defender(bot: Node) -> void:
+	bot.is_dummy = true
+	for frame in 20:
+		await physics_frame
+	bot.set_physics_process(false)
+	bot.is_dummy = false
+	bot.ai_controller.attack_cooldown = 1.0
+
 func _test_guard_faces_attacker() -> void:
 	var ground := _floor(Vector2(0, 0), 900)
 	var bot := _fighter("frey", 1, Vector2(0, -2))
 	var foe := _fighter("rio", 2, Vector2(-120, -2))
 	foe.set_physics_process(false)
 	bot.facing = 1
-	for frame in 20:
-		await physics_frame
-	bot.set_physics_process(false)
+	await _settle_defender(bot)
 	if not bot.is_on_floor():
 		_fail("Test setup: the bot should stand on the floor")
 	elif not bot.ai_controller._start_guard_against(bot, foe):
@@ -318,9 +326,7 @@ func _test_late_swing_no_guard() -> void:
 	var foe := _fighter("rio", 2, Vector2(120, -2))
 	foe.set_physics_process(false)
 	foe.facing = -1
-	for frame in 20:
-		await physics_frame
-	bot.set_physics_process(false)
+	await _settle_defender(bot)
 	var ai = bot.ai_controller
 	ai.update(bot, 0.016)
 	# The swing starts while the bot is stunned; the bot still watches it.
@@ -338,6 +344,8 @@ func _test_late_swing_no_guard() -> void:
 	if bot.is_guarding:
 		bot._stop_guard(false)
 	bot.guard_recovery_timer = 0.0
+	if not bot.is_on_floor() or bot.attack_lock_timer > 0.0:
+		_fail("Guard reaction requires a grounded bot free to guard")
 	# Past the wind-up with the attacker turned away: no guard.
 	foe.attack_elapsed = 0.08 + ai.GUARD_LATE_GRACE + 0.05
 	foe.facing = 1

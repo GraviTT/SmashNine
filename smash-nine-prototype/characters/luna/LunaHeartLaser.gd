@@ -99,11 +99,20 @@ func _physics_process(delta: float) -> void:
 	var pulse := 0.9 + sin(elapsed * 34.0) * 0.1
 	outer_visual.modulate.a = 0.7 + pulse * 0.22
 	core_visual.scale.y = pulse
-	for body in get_overlapping_bodies():
+	for body in _ordered_targets():
 		_try_hit_body(body)
 	if elapsed >= duration:
 		_final_blast()
 		queue_free()
+
+## The order of physics overlaps can change with the number of visual nodes.
+## The final contact sets the caster's hitstop (D60), so process simultaneous
+## hits in scene order, independent of the number of cosmetic nodes.
+func _ordered_targets() -> Array[Node2D]:
+	var targets := get_overlapping_bodies()
+	if targets.size() > 1:
+		targets.sort_custom(func(a: Node2D, b: Node2D) -> bool: return b.is_greater_than(a))
+	return targets
 
 func _update_position() -> void:
 	global_position = source.global_position + Vector2(0, -38) + direction * (beam_length * 0.5 + 28.0)
@@ -140,7 +149,7 @@ func _try_hit_body(body: Node) -> void:
 func _final_blast() -> void:
 	if final_damage <= 0.0 or not is_instance_valid(source):
 		return
-	for body in get_overlapping_bodies():
+	for body in _ordered_targets():
 		if body == source or not body.has_method("apply_hit"):
 			continue
 		var landed: Variant = HIT_CONTEXT.projectile_hit(body, source, final_damage, final_knockback, direction, "normal", Vector2(direction.x, -0.35))

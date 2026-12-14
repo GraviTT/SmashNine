@@ -104,6 +104,7 @@ const MOVE_SHEET_ROWS := [
 	["double_float", 6, 10.0, true],
 ]
 
+var _vfx_rng := RandomNumberGenerator.new()
 var ammo := MAGAZINE
 var reload_timer := 0.0
 var since_shot := 0.0
@@ -684,7 +685,7 @@ func _play_shotgun_blast(muzzle: Vector2, aim: Vector2, reach: float, pellets: i
 		line.default_color = PELLET_COLOR
 		line.z_index = 4
 		line.add_point(muzzle)
-		line.add_point(muzzle + aim.rotated(angle) * reach * randf_range(0.82, 1.0))
+		line.add_point(muzzle + aim.rotated(angle) * reach * _vfx_rng.randf_range(0.82, 1.0))
 		get_parent().add_child(line)
 		var tween := line.create_tween()
 		tween.tween_property(line, "width", 0.5, 0.1)

@@ -5,6 +5,9 @@ extends Node
 ## drive it with virtual time.
 
 signal realm_state_changed(realm_index: int, state: String)
+## Once after all changes in an advance, including the simultaneous opening and warnings.
+## Individual story changes outside the timeline are published immediately.
+signal realm_states_updated
 signal announcement(text: String)
 signal phase_changed(phase: String)
 signal combatant_relocated(combatant: Node, realm_index: int)
@@ -70,6 +73,8 @@ const SUDDEN_DEATH_DAMAGE_PER_SECOND := 8.0
 var layout: REALM_LAYOUT
 var central_index := -1
 var realm_states: Array[String] = []
+var _running_events := false
+var _states_dirty := false
 var match_elapsed := 0.0
 var phase := PHASE_EXPLORATION
 var events: Array[Dictionary] = []
@@ -131,9 +136,14 @@ func advance(delta: float) -> void:
 		return
 	match_elapsed += delta
 	while not match_over and next_event_index < events.size() and match_elapsed >= float(events[next_event_index].time):
+		_running_events = true
 		var event: Dictionary = events[next_event_index]
 		next_event_index += 1
 		_run_event(event)
+	_running_events = false
+	if _states_dirty:
+		_states_dirty = false
+		realm_states_updated.emit()
 	if phase == PHASE_SUDDEN_DEATH and not match_over:
 		_apply_sudden_death(delta)
 
@@ -180,6 +190,10 @@ func _set_phase(new_phase: String) -> void:
 func _set_state(realm_index: int, state: String) -> void:
 	realm_states[realm_index] = state
 	realm_state_changed.emit(realm_index, state)
+	if _running_events:
+		_states_dirty = true
+	else:
+		realm_states_updated.emit()
 
 func _realm_names(realms: Array) -> String:
 	var names: Array[String] = []

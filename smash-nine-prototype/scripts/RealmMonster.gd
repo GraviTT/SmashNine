@@ -83,6 +83,7 @@ var six_row_art := false
 var motion_attack_timer := 0.0
 var motion_hurt_timer := 0.0
 var is_realm_active := true
+var _floor_ray := PhysicsRayQueryParameters2D.new()
 
 var body_visual: ColorRect
 var name_label: Label
@@ -174,6 +175,8 @@ func setup(type_id: String, new_realm_index: int, spawn_position: Vector2, new_s
 
 func _ready() -> void:
 	add_to_group("realm_monsters")
+	_floor_ray.collision_mask = WORLD_LAYER
+	_floor_ray.exclude = [get_rid()]
 	collision_layer = MONSTER_LAYER
 	collision_mask = WORLD_LAYER
 	_build_body()
@@ -241,7 +244,8 @@ func _physics_process(delta: float) -> void:
 		var motion_time := 4.0 / 8.0 if six_row_art else 0.0
 		var fade_time := 0.3 if six_row_art else 0.55
 		modulate.a = clampf(1.0 - (defeat_elapsed - motion_time) / fade_time, 0.0, 1.0)
-		queue_redraw()
+		if visible:
+			queue_redraw()
 		if defeat_elapsed >= motion_time + fade_time:
 			queue_free()
 		return
@@ -261,7 +265,6 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector2.ZERO
 		knockback_velocity = Vector2.ZERO
 		_update_art(delta)
-		queue_redraw()
 		return
 	if gravity_float_timer > 0.0:
 		gravity_float_timer = maxf(gravity_float_timer - delta, 0.0)
@@ -272,7 +275,6 @@ func _physics_process(delta: float) -> void:
 		velocity -= knockback_velocity
 		knockback_velocity = knockback_velocity.move_toward(Vector2.ZERO, 1050.0 * GAME_SCALE.KNOCKBACK * delta)
 		_update_art(delta)
-		queue_redraw()
 		return
 	if not is_on_floor() and archetype != "swoop":
 		velocity.y = minf(velocity.y + GRAVITY * delta, 900.0 * GAME_SCALE.JUMP_SPEED)
@@ -289,7 +291,10 @@ func _physics_process(delta: float) -> void:
 	velocity -= knockback_velocity
 	knockback_velocity = knockback_velocity.move_toward(Vector2.ZERO, 1050.0 * GAME_SCALE.KNOCKBACK * delta)
 	_update_art(delta)
-	queue_redraw()
+	# Only the telegraph changes shape with time. The elite crown and ring
+	# are static drawing commands and move with their parent.
+	if visible and action_phase in ["windup", "arrival"]:
+		queue_redraw()
 
 func _build_art_sprite() -> AnimatedSprite2D:
 	art_sheet_path = "%s/%s_sheet.png" % [MONSTER_ART_DIR, skin_id]
@@ -526,6 +531,8 @@ func _finish_action() -> void:
 	attack_timer = attack_cooldown
 
 func _cancel_action(cancel_animation := true) -> void:
+	if visible and action_phase in ["windup", "arrival"]:
+		queue_redraw()
 	action_phase = "idle"
 	action_timer = 0.0
 	if cancel_animation:
@@ -609,11 +616,9 @@ func _has_floor_ahead(direction: float) -> bool:
 	if not is_on_floor():
 		return true
 	var lookahead := 55.0 if action_phase == "active" and archetype in ["charge", "shell"] else 30.0
-	var from := global_position + Vector2(direction * lookahead, -8.0)
-	var to := from + Vector2(0.0, 82.0)
-	var query := PhysicsRayQueryParameters2D.create(from, to, WORLD_LAYER)
-	query.exclude = [get_rid()]
-	return not get_world_2d().direct_space_state.intersect_ray(query).is_empty()
+	_floor_ray.from = global_position + Vector2(direction * lookahead, -8.0)
+	_floor_ray.to = _floor_ray.from + Vector2(0.0, 82.0)
+	return not get_world_2d().direct_space_state.intersect_ray(_floor_ray).is_empty()
 
 func _spawn_melee_attack() -> void:
 	var attack := Area2D.new()

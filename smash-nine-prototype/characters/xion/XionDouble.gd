@@ -53,6 +53,7 @@ var gone := false
 var realm := 0
 var figure: AnimatedSprite2D
 var grab_area: Area2D
+var _vfx_rng := RandomNumberGenerator.new()
 var flicker_timer := 0.0
 
 func configure(owner_fighter: Node2D, duration: float, move_speed: float, pin_seconds: float, slow_seconds: float, sprite: AnimatedSprite2D) -> void:
@@ -156,7 +157,7 @@ func _flicker(delta: float) -> void:
 	if not is_instance_valid(figure):
 		return
 	flicker_timer = maxf(flicker_timer - delta, 0.0)
-	if flicker_timer <= 0.0 and randf() < FLICKER_CHANCE:
+	if flicker_timer <= 0.0 and _vfx_rng.randf() < FLICKER_CHANCE:
 		flicker_timer = FLICKER_TIME
 	var alpha := HOLOGRAM_ALPHA * (0.9 + 0.1 * sin(elapsed * 37.0))
 	figure.modulate.a = alpha * (0.35 if flicker_timer > 0.0 else 1.0)
