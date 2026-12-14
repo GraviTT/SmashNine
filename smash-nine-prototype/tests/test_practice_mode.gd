@@ -250,6 +250,9 @@ func _test_target_kinds() -> bool:
 		most = maxf(most, session.target.global_position.x)
 	_check(most - least > session.WALK_REACH and most - least < session.WALK_REACH * 2.0 + 60.0, "The walking dummy should go to and fro about its start place (%.0f px covered)" % (most - least))
 	_check(not main.match_over, "Walking should end nothing")
+	# Keep the H handoff reproducible. Main picks a new random seed on every
+	# scene load, so set the Phase 1.5 seed just before the bot is created.
+	seed(3001)
 	await _tap(KEY_H)
 	var bot: Node = session.target
 	_check(session.mode == "fight" and not bot.is_dummy and not bot.is_human and bot.character_id == "frey", "H should bring the fighting bot, Frey first (%s)" % bot.character_id)
@@ -696,6 +699,7 @@ func _test_damage_lines() -> bool:
 	await _frames(2)
 	var lost: float = hp - dummy.hp
 	_check(session.last_damage > 0.0 and is_equal_approx(session.last_damage, lost) and is_equal_approx(session.total_damage, lost), "A real J should be counted in the HP the dummy lost (%.2f counted, %.2f lost)" % [session.last_damage, lost])
+	_check(hero.damage_dealt == 0 and hero.souls == 0 and hero.soul_fraction == 0, "Practice hit totals must not give match damage or souls")
 	_check(session.info.text.contains("Last hit %.1f HP" % session.last_damage), "The practice lines should show the hit (%s)" % session.info.text.split("\n")[0])
 	# In a match Frey's first swing costs a fighter the same: the scale is the director's.
 	_check(lost < 4.0, "The count should be in match HP, not the move's own number (%.2f)" % lost)

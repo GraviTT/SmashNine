@@ -342,22 +342,18 @@ func character_on_attack_hit_body(body: Node, attack: Node) -> void:
 		_mark(body)
 
 func character_on_respawn() -> void:
-	_end_transformation(true)
-	_reset_kit()
+	character_cleanup()
+	warp_air_available = true
+	character_refill()
 
 func character_cleanup() -> void:
 	_end_transformation(true)
-	_reset_kit()
+	star_volley_step = 0
+	star_volley_timer = 0.0
+	_clear_barrier()
 
 func character_refill() -> void:
 	barrier_cooldown_timer = 0.0
-
-func _reset_kit() -> void:
-	star_volley_step = 0
-	star_volley_timer = 0.0
-	warp_air_available = true
-	barrier_cooldown_timer = 0.0
-	_clear_barrier()
 
 func attack_effect_name() -> String:
 	return "luna_brave_slash" if transformed else "luna_slash"
@@ -706,11 +702,19 @@ func _remember_purify(body: Node) -> void:
 	if transformed and body is Node2D:
 		purify_target = body
 		purify_timer = PURIFY_WINDOW
+		_watch_relocation(body, _drop_target)
+
+func _drop_target(target: Node) -> void:
+	if target == grabbed:
+		_release_grab()
+	if target == purify_target:
+		purify_timer = 0.0
+		purify_target = null
 
 func _purify_ready() -> bool:
 	if is_gravity_rooted():
 		return false
-	if purify_timer <= 0.0 or not is_instance_valid(purify_target) or purify_target.get("is_defeated") == true:
+	if purify_timer <= 0.0 or not _is_local_target(purify_target):
 		return false
 	return purify_target.global_position.distance_to(global_position) <= PURIFY_RANGE
 
@@ -834,10 +838,9 @@ func _update_grab(delta: float) -> void:
 	if grab_hold_timer <= 0.0:
 		return
 	grab_hold_timer = maxf(grab_hold_timer - delta, 0.0)
-	if not is_instance_valid(grabbed) or grabbed.get("is_defeated") == true:
+	if not _is_local_target(grabbed) or not grabbed.move_grab_hold(self, _hold_point()):
 		_release_grab()
 		return
-	_pin_grabbed()
 	if grab_hold_timer <= 0.0:
 		_throw()
 
@@ -851,6 +854,8 @@ func _grab_foe() -> Node2D:
 	return null
 
 func _grab(foe: Node2D) -> void:
+	if not _is_local_target(foe):
+		return
 	grab_dash_timer = 0.0
 	skill_dash_timer = 0.0
 	_end_skill_dash()
@@ -864,6 +869,7 @@ func _grab(foe: Node2D) -> void:
 	if not foe.apply_grab_hold(self, _hold_point(), GRAB_HOLD_TIME + 0.1):
 		return
 	grabbed = foe
+	_watch_relocation(foe, _drop_target)
 	grab_hold_timer = GRAB_HOLD_TIME
 	attack_lock_timer = GRAB_HOLD_TIME + THROW_RECOVERY
 	_freeze_movement(GRAB_HOLD_TIME)
@@ -873,20 +879,15 @@ func _grab(foe: Node2D) -> void:
 func _hold_point() -> Vector2:
 	return global_position + Vector2(GRAB_HOLD_OFFSET * facing, 0.0)
 
-func _pin_grabbed() -> void:
-	grabbed.movement_freeze_position = _hold_point()
-	grabbed.movement_freeze_timer = maxf(grabbed.movement_freeze_timer, 0.05)
-	grabbed.hitstun_timer = maxf(grabbed.hitstun_timer, 0.1)
-
 func _throw() -> void:
 	var target := grabbed
 	grabbed = null
 	var launch := _throw_velocity()
 	attack_lock_timer = THROW_RECOVERY
 	_play_move_sprite_pose(&"brave_grab", 2, 5, THROW_RECOVERY, 4, 5)
-	if not is_instance_valid(target):
+	if not _is_local_target(target) or not target.is_grabbed_by(self):
 		return
-	target.movement_freeze_timer = 0.0
+	target.release_grab_hold(self)
 	var landed = target.apply_forced_launch_hit(self, THROW_DAMAGE, launch, THROW_HITSTUN, 520.0, launch.normalized())
 	if landed != false:
 		_remember_purify(target)
@@ -908,7 +909,7 @@ func _release_grab() -> void:
 	grab_dash_timer = 0.0
 	grab_hold_timer = 0.0
 	if is_instance_valid(grabbed):
-		grabbed.movement_freeze_timer = 0.0
+		grabbed.release_grab_hold(self)
 	grabbed = null
 
 # --- Brave L: star cyclone ---
@@ -965,15 +966,19 @@ func _fire_cyclone() -> void:
 
 ## A body the fired cyclone reached (LunaCyclone): stunned, then thrown up when the stun ends.
 func on_cyclone_hit(body: Node, direction: Vector2) -> void:
-	if not body.has_method("apply_stun_hit"):
+	if not _is_local_target(body) or not body.has_method("apply_stun_hit"):
 		return
+	var cast_epoch := relocation_epoch
+	var target_epoch: Variant = body.get("relocation_epoch")
 	var landed = body.apply_stun_hit(self, CYCLONE_DAMAGE, 0.0, direction, CYCLONE_STUN)
 	if landed == false:
 		return
 	_remember_purify(body)
 	on_attack_landed((body as Node2D).global_position + GAME_SCALE.BODY_CENTRE, CYCLONE_DAMAGE, 0.0)
 	await get_tree().create_timer(CYCLONE_STUN, true, true).timeout
-	if is_instance_valid(body) and body.get("is_defeated") != true and body.has_method("apply_forced_launch_hit"):
+	if relocation_epoch != cast_epoch or not _is_local_target(body):
+		return
+	if body.get("relocation_epoch") == target_epoch and body.has_method("apply_forced_launch_hit"):
 		body.apply_forced_launch_hit(self, CYCLONE_LAUNCH_DAMAGE, CYCLONE_LAUNCH, 0.4, 600.0, Vector2.UP)
 
 func _stop_cyclone() -> void:

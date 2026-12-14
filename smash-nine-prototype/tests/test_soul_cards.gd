@@ -410,7 +410,7 @@ func _test_soul_drain() -> void:
 	for step in [{"card": false, "hp": 40.0, "gain": 0.0}, {"card": true, "hp": 40.0, "gain": 25.0}, {"card": true, "hp": -10.0, "gain": 10.0}]:
 		if bool(step.card) and not fighter.has_card("soul_drain"):
 			_give(fighter, "soul_drain")
-		var foe := _dummy(2, Vector2(70, -2))
+		var foe := _person("yuki", 2, Vector2(70, -2))
 		await _frames(10)
 		foe.hp = 1.0
 		fighter.hp = float(step.hp) if float(step.hp) > 0.0 else fighter.max_hp + float(step.hp)

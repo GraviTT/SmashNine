@@ -113,7 +113,8 @@ func is_owned_by(node: Node) -> bool:
 	return node == source
 
 func is_pinning() -> bool:
-	return is_instance_valid(pinned) and pin_left > 0.0
+	return pin_left > 0.0 and is_instance_valid(source) and source.realm_index == realm \
+		and is_instance_valid(pinned) and _is_foe(pinned) and pinned.is_pinned_by(self)
 
 func time_left() -> float:
 	return maxf(lifetime - elapsed, 0.0)
@@ -126,8 +127,8 @@ func _physics_process(delta: float) -> void:
 		return
 	elapsed += delta
 	_flicker(delta)
-	if is_pinning():
-		if pinned.get("is_defeated") == true:
+	if pin_left > 0.0:
+		if not is_pinning():
 			vanish()
 			return
 		pin_left = maxf(pin_left - delta, 0.0)
@@ -176,8 +177,9 @@ func hunted() -> Node2D:
 
 func _try_pin() -> void:
 	for body in grab_area.get_overlapping_bodies():
-		if _can_pin(body) and body.apply_pin_hold(source, pin_time):
+		if _can_pin(body) and body.apply_pin_hold(source, pin_time, self):
 			pinned = body as Node2D
+			pinned.relocating.connect(vanish.unbind(1), CONNECT_ONE_SHOT)
 			pin_left = pin_time
 			push = Vector2.ZERO
 			global_position = pinned.global_position + Vector2(0.0, -HEAD_SEAT)
@@ -232,7 +234,7 @@ func vanish() -> void:
 	# Always free the foe, the 3 s up too: the foe's own pin timer stops in its hitstops (a pinned
 	# foe under the barrage is in hitstop most of the time), so it can outlast the doppelganger's.
 	if is_instance_valid(pinned) and pinned.has_method("release_pin_hold"):
-		pinned.release_pin_hold()
+		pinned.release_pin_hold(self)
 	pinned = null
 	pin_left = 0.0
 	set_deferred("collision_layer", 0)

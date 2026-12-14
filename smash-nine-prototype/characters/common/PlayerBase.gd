@@ -9,6 +9,9 @@ signal damaged(player: Node, amount: float, attacker: Node, source: String)
 ## Permanent elimination (design D1). The training dummy is the only combatant that comes back.
 signal defeated(player: Node, attacker: Node)
 signal respawned(player: Node)
+## Break both ends of a hold before the next physics step, even when a whole
+## collapse wave lands together in the same destination.
+signal relocating(fighter: Node)
 signal souls_changed(player: Node)
 ## A real ultimate cast (not a follow-up press): the HUD cut-in, flash and shake hang on it.
 signal ultimate_cast(player: Node)
@@ -260,6 +263,9 @@ var last_incoming_damage := 0.0
 ## Hidden in a bush (RealmHazards): faded, and bots only notice up close.
 var concealed := false
 var action_epoch := 0
+## Unlike action_epoch, this changes only when the fighter is placed again.
+## Delayed hits must not survive a trip out and back to the original realm.
+var relocation_epoch := 0
 var ultimate_cooldown_timer := 0.0
 var realm_index := 0
 var is_realm_active := true
@@ -299,10 +305,12 @@ var current_attack_started_airborne := false
 var was_on_floor_last_frame := false
 var movement_freeze_timer := 0.0
 var movement_freeze_position := Vector2.ZERO
+var _grab_holder: Node
 ## Pinned by Xion's doppelganger (2026-11-18): held where it caught the fighter, unable to act;
 ## hits land in full but push nothing (apply_pin_hold).
 var pin_hold_timer := 0.0
 var pin_hold_position := Vector2.ZERO
+var _pin_token: Node
 var last_yuki_activation_hit := -1
 var control_slow_timer := 0.0
 var control_jump_slow_timer := 0.0
@@ -1129,9 +1137,11 @@ func _perform_air_jump() -> void:
 func character_on_hit() -> void:
 	pass
 
+## A full reset also restores the character's resources.
 func character_on_respawn() -> void:
-	pass
+	character_cleanup()
 
+## End active moves and remove their objects without refilling resources.
 func character_cleanup() -> void:
 	pass
 
@@ -1426,6 +1436,7 @@ func _spawn_landing_puff() -> void:
 	tween.tween_callback(puff.queue_free)
 
 func _freeze_movement(duration: float) -> void:
+	_grab_holder = null
 	movement_freeze_timer = duration
 	movement_freeze_position = global_position
 
@@ -1811,7 +1822,7 @@ func apply_grab_pull(center: Vector2, speed: float) -> bool:
 ## Held in a grab (Brave Luna's K) at `at` for `duration`: the guard drops, the move in progress
 ## stops and the fighter cannot act. Returns whether it was held.
 func apply_grab_hold(holder: Node, at: Vector2, duration: float) -> bool:
-	if is_defeated or is_invulnerable() or pin_hold_timer > 0.0:
+	if is_defeated or is_invulnerable() or pin_hold_timer > 0.0 or not _is_local_target(holder):
 		return false
 	if is_guarding:
 		_stop_guard(false)
@@ -1824,16 +1835,36 @@ func apply_grab_hold(holder: Node, at: Vector2, duration: float) -> bool:
 	velocity = Vector2.ZERO
 	knockback_velocity = Vector2.ZERO
 	hitstun_timer = maxf(hitstun_timer, duration)
+	_grab_holder = holder
 	movement_freeze_timer = maxf(movement_freeze_timer, duration)
 	movement_freeze_position = at
 	character_on_hit()
 	return true
 
+func is_grabbed_by(holder: Node) -> bool:
+	return movement_freeze_timer > 0.0 and _grab_holder == holder and _is_local_target(holder)
+
+func move_grab_hold(holder: Node, at: Vector2) -> bool:
+	if not is_grabbed_by(holder):
+		return false
+	movement_freeze_position = at
+	movement_freeze_timer = maxf(movement_freeze_timer, 0.05)
+	hitstun_timer = maxf(hitstun_timer, 0.1)
+	return true
+
+func release_grab_hold(holder: Node) -> void:
+	if _grab_holder != holder:
+		return
+	_grab_holder = null
+	if movement_freeze_timer > 0.0:
+		movement_freeze_timer = 0.0
+		hitstun_timer = 0.0
+
 ## Pinned by Xion's doppelganger (2026-11-18, user's kit) for `duration`: held where it stands (in
 ## the air too), unable to act; every hit meanwhile lands in full and pushes nothing (so no
 ## ring-out). `holder` is credited as the attacker. Returns whether it was pinned.
-func apply_pin_hold(holder: Node, duration: float) -> bool:
-	if is_defeated or is_invulnerable() or pin_hold_timer > 0.0:
+func apply_pin_hold(holder: Node, duration: float, token: Node = null) -> bool:
+	if is_defeated or is_invulnerable() or pin_hold_timer > 0.0 or not _is_local_target(holder):
 		return false
 	if is_guarding:
 		_stop_guard(false)
@@ -1846,6 +1877,8 @@ func apply_pin_hold(holder: Node, duration: float) -> bool:
 	velocity = Vector2.ZERO
 	knockback_velocity = Vector2.ZERO
 	movement_freeze_timer = 0.0
+	_grab_holder = null
+	_pin_token = token
 	pin_hold_timer = duration
 	pin_hold_position = global_position
 	hitstun_timer = maxf(hitstun_timer, duration)
@@ -1854,12 +1887,16 @@ func apply_pin_hold(holder: Node, duration: float) -> bool:
 	return true
 
 ## The pin ends early (the doppelganger is spent): the fighter can act again at once.
-func release_pin_hold() -> void:
-	if pin_hold_timer <= 0.0:
+func release_pin_hold(token: Node = null) -> void:
+	if not is_pinned_by(token):
 		return
+	_pin_token = null
 	pin_hold_timer = 0.0
 	hitstun_timer = 0.0
 	status_stun_timer = 0.0
+
+func is_pinned_by(token: Node) -> bool:
+	return is_pinned() and _pin_token == token
 
 func is_pinned() -> bool:
 	return pin_hold_timer > 0.0
@@ -2161,7 +2198,7 @@ func _get_valid_last_attacker() -> Node:
 	return null
 
 func _credit_damage(attacker: Node, amount: float) -> void:
-	if is_instance_valid(attacker) and attacker != self and attacker.has_method("record_damage_dealt"):
+	if not is_dummy and is_instance_valid(attacker) and attacker != self and attacker.has_method("record_damage_dealt"):
 		attacker.record_damage_dealt(amount)
 
 func _defeat(attacker: Node) -> void:
@@ -2180,7 +2217,7 @@ func _defeat(attacker: Node) -> void:
 	_show_defeat(grounded)
 	collision_layer = 0
 	collision_mask = 0
-	if is_instance_valid(attacker) and attacker != self and attacker.has_method("record_knockout"):
+	if not is_dummy and is_instance_valid(attacker) and attacker != self and attacker.has_method("record_knockout"):
 		attacker.record_knockout()
 	defeated.emit(self, attacker)
 	if is_dummy:
@@ -2228,14 +2265,7 @@ func _respawn_after_defeat() -> void:
 
 func _respawn() -> void:
 	AUDIO.sound(self, "respawn")
-	cancel_pending_actions()
-	_clear_drop_through_exception()
-	ultimate_window_timer = 0.0
-	ultimate_armor_timer = 0.0
-	_reset_guard_state()
-	clear_star_mark()
-	clear_gravity_stacks()
-	air_top_y = INF
+	_begin_relocation()
 	character_on_respawn()
 	if not spawn_points.is_empty():
 		global_position = spawn_points.pick_random()
@@ -2257,10 +2287,26 @@ func _respawn() -> void:
 	current_knockback_decay = KNOCKBACK_DECAY
 	air_jumps_left = max_air_jumps
 	air_dash_ready = true
-	chaser_timer = 0.0
 	ai_controller.reset(global_position)
 	_update_visuals()
 	respawned.emit(self)
+
+## Human Q and both bot paths share this gate. Collapse is compulsory.
+func can_use_portal() -> bool:
+	return not is_defeated and is_realm_active and hitstun_timer <= 0.0 \
+		and movement_freeze_timer <= 0.0 and pin_hold_timer <= 0.0 and not is_gravity_rooted()
+
+## A held monster may have been freed since the last tick. Keep the argument
+## untyped until the validity check. Some hittable objects have no realm field.
+func _is_local_target(target: Variant) -> bool:
+	if not is_instance_valid(target) or target.is_queued_for_deletion() or target.get("is_defeated") == true:
+		return false
+	var realm: Variant = target.get("realm_index")
+	return realm == null or realm == realm_index
+
+func _watch_relocation(target: Node, callback: Callable) -> void:
+	if target.has_signal("relocating") and not target.is_connected("relocating", callback):
+		target.connect("relocating", callback, CONNECT_ONE_SHOT)
 
 func set_spawn_points(points: Array[Vector2]) -> void:
 	spawn_points = points.duplicate()
@@ -2291,7 +2337,14 @@ func _apply_realm_active_state() -> void:
 	collision_mask = WORLD_LAYER
 	set_physics_process(true)
 
-func reset_for_map(position: Vector2, points: Array[Vector2]) -> void:
+func _begin_relocation() -> void:
+	relocation_epoch += 1
+	relocating.emit(self)
+	_grab_holder = null
+	_pin_token = null
+	if chaser_timer > 0.0:
+		chaser_timer = 0.0
+		_apply_attack_and_speed()
 	# The ultimate window ends too, so later normal hits do not get the ultimate hitstop
 	# (Codex QA-12).
 	cancel_pending_actions()
@@ -2302,8 +2355,27 @@ func reset_for_map(position: Vector2, points: Array[Vector2]) -> void:
 	clear_star_mark()
 	clear_gravity_stacks()
 	air_top_y = INF
-	character_cleanup()
-	character_on_respawn()
+
+## Portals and collapse cancel combat at the old position. Only a full map
+## reset (including practice R) restores the fighter's spent resources.
+func transit_to_map(position: Vector2, points: Array[Vector2]) -> void:
+	_place_on_map(position, points, true)
+
+func reset_for_map(position: Vector2, points: Array[Vector2]) -> void:
+	_place_on_map(position, points, false)
+
+func _place_on_map(position: Vector2, points: Array[Vector2], transit: bool) -> void:
+	_begin_relocation()
+	if transit:
+		character_cleanup()
+		_clear_realm_attacks()
+	else:
+		character_on_respawn()
+		air_jumps_left = max_air_jumps
+		air_dash_ready = true
+	attack_buffer_timer = 0.0
+	jump_buffer_timer = 0.0
+	status_stun_timer = 0.0
 	control_slow_timer = 0.0
 	control_jump_slow_timer = 0.0
 	set_spawn_points(points)
@@ -2319,13 +2391,20 @@ func reset_for_map(position: Vector2, points: Array[Vector2]) -> void:
 	movement_freeze_timer = 0.0
 	pin_hold_timer = 0.0
 	current_knockback_decay = KNOCKBACK_DECAY
-	air_jumps_left = max_air_jumps
-	air_dash_ready = true
-	chaser_timer = 0.0
 	body.rotation = 0.0
 	action_locked_until_land = false
 	ai_controller.reset(global_position)
 	_update_visuals()
+
+## Hitboxes and shots (source) and Yuki's placed seals/ward (owner_node)
+## live beside the fighter. Disable them now: queue_free alone can leave a hit
+## live for more physics steps before the end of the frame.
+func _clear_realm_attacks() -> void:
+	for node in get_parent().get_children():
+		if node is Node2D and (node.get("source") == self or node.get("owner_node") == self):
+			node.process_mode = Node.PROCESS_MODE_DISABLED
+			node.visible = false
+			node.queue_free()
 
 # --- Practice mode: cooldowns filled and cards given back at a key ---
 

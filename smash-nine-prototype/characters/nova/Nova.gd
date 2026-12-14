@@ -244,15 +244,14 @@ func character_landing_state() -> void:
 func character_on_hit() -> void:
 	meteor_diving = false
 	_reset_combo()
-	beam_target = null
-	beam_pull_timer = 0.0
-	_clear_beam_wrap()
+	_end_beam_pull()
 	if ultimate_phase == ULTIMATE_ORBIT or ultimate_phase == ULTIMATE_LAUNCH:
 		_stop_ultimate_motion()
 		_drop_sphere()
 
 func character_on_respawn() -> void:
 	_reset_nova_state()
+	character_refill()
 
 func character_cleanup() -> void:
 	_reset_nova_state()
@@ -401,6 +400,7 @@ func orb_burst_at(at: Vector2) -> void:
 		var inward: Vector2 = (at - (target as Node2D).global_position).normalized()
 		if target.apply_hit(self, ORB_DAMAGE, 60.0, inward) != false:
 			orb_pull_targets.append(target)
+			_watch_relocation(target, _drop_target)
 	orb_pull_centre = at
 	orb_pull_timer = ORB_PULL_TIME if not orb_pull_targets.is_empty() else 0.0
 
@@ -408,15 +408,15 @@ func _update_orb_pull(delta: float) -> void:
 	if orb_pull_timer <= 0.0:
 		return
 	orb_pull_timer = maxf(orb_pull_timer - delta, 0.0)
-	for target in orb_pull_targets:
-		if is_instance_valid(target) and target.get("is_defeated") != true:
-			_drag(target, orb_pull_centre - GAME_SCALE.BODY_CENTRE, ORB_PULL_SPEED, delta)
+	for i in range(orb_pull_targets.size() - 1, -1, -1):
+		var target: Variant = orb_pull_targets[i]
+		if not _is_local_target(target):
+			orb_pull_targets.remove_at(i)
+			continue
+		_drag(target, orb_pull_centre - GAME_SCALE.BODY_CENTRE, ORB_PULL_SPEED, delta)
+		if orb_pull_timer <= 0.0:
+			_stack(target)
 	if orb_pull_timer <= 0.0:
-		for target in orb_pull_targets:
-			# A body can be freed during the pull (a monster that dies): handing it on is a script
-			# error that left this list uncleared (two soak matches of 216, 2026-11-26).
-			if is_instance_valid(target):
-				_stack(target)
 		orb_pull_targets.clear()
 
 # --- L: gravity field ---
@@ -466,7 +466,7 @@ func _fire_beam() -> void:
 
 ## The body the beam reached (NovaBeam): slammed down from the air, else dragged to her.
 func on_beam_hit(body: Node, direction: Vector2) -> void:
-	if is_defeated or not is_instance_valid(body):
+	if is_defeated or not _is_local_target(body):
 		return
 	count_move("u_hits")
 	# Only a fighter or a monster is slammed or dragged. Anything else the beam reaches (Xion's
@@ -486,6 +486,7 @@ func on_beam_hit(body: Node, direction: Vector2) -> void:
 		return
 	if body.apply_hit(self, BEAM_DAMAGE, 0.0, -direction) != false:
 		beam_target = body
+		_watch_relocation(body, _drop_target)
 		beam_pull_timer = BEAM_PULL_TIME
 		_start_beam_wrap(body as Node2D)
 		_play_beam_pull_pose(BEAM_PULL_TIME)
@@ -499,10 +500,8 @@ func _update_beam_pull(delta: float) -> void:
 	if beam_pull_timer <= 0.0:
 		return
 	beam_pull_timer = maxf(beam_pull_timer - delta, 0.0)
-	if not is_instance_valid(beam_target) or beam_target.get("is_defeated") == true:
-		beam_target = null
-		beam_pull_timer = 0.0
-		_clear_beam_wrap()
+	if not _is_local_target(beam_target):
+		_end_beam_pull()
 		return
 	var spot := global_position + Vector2(facing * BEAM_HOLD_OFFSET * GAME_SCALE.COMBAT, 0.0)
 	var arrived := (beam_target as Node2D).global_position.distance_to(spot) < 30.0
@@ -512,9 +511,12 @@ func _update_beam_pull(delta: float) -> void:
 		_stack(beam_target)
 		if beam_target.get("hitstun_timer") != null:
 			beam_target.hitstun_timer = maxf(float(beam_target.hitstun_timer), BEAM_ARRIVAL_DAZE)
-		beam_target = null
-		beam_pull_timer = 0.0
-		_clear_beam_wrap()
+		_end_beam_pull()
+
+func _end_beam_pull() -> void:
+	beam_target = null
+	beam_pull_timer = 0.0
+	_clear_beam_wrap()
 
 ## The beam's tip split round the foe it drags (user 2026-11-03: "끝에서 갈라지며 적을 감싼 뒤"):
 ## the curved tendrils split open round the body, then bind it while the cord drags it in
@@ -730,30 +732,37 @@ func _catch_into_sphere() -> void:
 		if target.has_method("apply_grab_hold"):
 			if not target.apply_grab_hold(self, spot, 0.2):
 				continue
+			_watch_relocation(target, _drop_target)
 		elif target.has_method("apply_gravity_hold"):
 			target.apply_gravity_hold(spot, 0.2)
 		sphere_caught.append(target)
 		sphere_angles[target.get_instance_id()] = angle
 
+func _drop_target(target: Node) -> void:
+	sphere_caught.erase(target)
+	sphere_angles.erase(target.get_instance_id())
+	orb_pull_targets.erase(target)
+	if orb_pull_targets.is_empty():
+		orb_pull_timer = 0.0
+	if beam_target == target:
+		_end_beam_pull()
+
 ## Swings everyone caught round the sphere (players pinned like Luna's grab, monsters held).
 func _spin_caught(delta: float) -> void:
-	# A caught body can be freed while it circles (a monster that dies in the sphere). A typed
-	# array refuses to erase a freed instance and logs an engine error every frame (58 in one soak
-	# match, 2026-11-24), so the list is rebuilt from the bodies still there.
-	var held: Array[Node] = []
-	for target in sphere_caught:
-		if is_instance_valid(target) and target.get("is_defeated") != true:
-			held.append(target)
-	sphere_caught = held
-	for target in sphere_caught:
+	# Remove by index: a freed monster cannot be passed to typed Array.erase.
+	for i in range(sphere_caught.size() - 1, -1, -1):
+		var target: Variant = sphere_caught[i]
+		if not _is_local_target(target):
+			sphere_caught.remove_at(i)
+			continue
 		var key: int = target.get_instance_id()
 		var angle: float = float(sphere_angles.get(key, 0.0)) + ULTIMATE_FOE_SPIN * ultimate_orbit_sign * delta
 		sphere_angles[key] = angle
 		var spot := ultimate_center + Vector2.RIGHT.rotated(angle) * ULTIMATE_FOE_ORBIT * GAME_SCALE.COMBAT - GAME_SCALE.BODY_CENTRE
-		if target.has_method("apply_grab_hold"):
-			target.movement_freeze_position = spot
-			target.movement_freeze_timer = maxf(target.movement_freeze_timer, 0.05)
-			target.hitstun_timer = maxf(target.hitstun_timer, 0.1)
+		if target.has_method("move_grab_hold"):
+			if not target.move_grab_hold(self, spot):
+				sphere_caught.remove_at(i)
+				sphere_angles.erase(key)
 		elif target.has_method("apply_gravity_hold"):
 			target.apply_gravity_hold(spot, 0.05)
 
@@ -764,10 +773,12 @@ func _sphere_burst() -> void:
 		VFX.spawn(get_parent(), "nova_ult_burst", at, Vector2.ONE * (radius * 2.2 / 256.0), false, 6, Color(0.82, 0.72, 1.0, VFX.ULTIMATE_FLASH_ALPHA))
 	_play_impact_flash(at, ULTIMATE_COLLAPSE_RADIUS * 0.6, Color(0.62, 0.42, 1.0, 0.8))
 	for target in sphere_caught:
-		if not is_instance_valid(target) or target.get("is_defeated") == true:
+		if not _is_local_target(target):
 			continue
-		if target.get("movement_freeze_timer") != null:
-			target.movement_freeze_timer = 0.0
+		if target.has_method("release_grab_hold"):
+			if not target.is_grabbed_by(self):
+				continue
+			target.release_grab_hold(self)
 		var outward: Vector2 = ((target as Node2D).global_position + GAME_SCALE.BODY_CENTRE - at).normalized()
 		if outward == Vector2.ZERO:
 			outward = Vector2.UP
@@ -779,8 +790,8 @@ func _sphere_burst() -> void:
 func _end_sphere(release: bool) -> void:
 	if release:
 		for target in sphere_caught:
-			if is_instance_valid(target) and target.get("movement_freeze_timer") != null:
-				target.movement_freeze_timer = 0.0
+			if is_instance_valid(target) and target.has_method("release_grab_hold"):
+				target.release_grab_hold(self)
 	sphere_caught.clear()
 	sphere_angles.clear()
 	sphere_active = false
@@ -957,12 +968,9 @@ func _reset_nova_state() -> void:
 	_stop_ultimate_motion()
 	_end_sphere(true)
 	_clear_field()
-	field_cooldown_timer = 0.0
 	orb_pull_targets.clear()
 	orb_pull_timer = 0.0
-	beam_target = null
-	beam_pull_timer = 0.0
-	_clear_beam_wrap()
+	_end_beam_pull()
 
 func _play_vector_flash(direction: Vector2, length: float, power: float) -> void:
 	var art := VFX.spawn(get_parent(), "nova_vector_streak", global_position + Vector2(0, -32) + direction * length * 0.5, Vector2(length / 180.0, lerpf(0.55, 1.0, power)), false, 5, STRIKE_COLOR)

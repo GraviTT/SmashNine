@@ -282,18 +282,17 @@ func character_on_hit() -> void:
 		_flurry_thrown()
 
 func character_on_respawn() -> void:
+	character_cleanup()
+	air_throw_available = true
+	character_refill()
+
+func character_cleanup() -> void:
 	character_on_hit()
 	_clear_sword()
 	_clear_decoy()
 	_clear_flurry()
 	_set_vanished(false)
 	shadow_vanished = false
-	air_throw_available = true
-	counter_cooldown_timer = 0.0
-	decoy_cooldown_timer = 0.0
-
-func character_cleanup() -> void:
-	character_on_respawn()
 
 func character_refill() -> void:
 	counter_cooldown_timer = 0.0
@@ -402,7 +401,7 @@ func _finish_pierce() -> void:
 		return
 	pierce_turn_pending = false
 	velocity.x = 0.0
-	if is_instance_valid(pierce_target):
+	if _is_local_target(pierce_target):
 		_face(pierce_target)
 	pierce_target = null
 
@@ -524,7 +523,7 @@ func _make_sword(aim: Vector2, size: Vector2, damage: float, knockback: float, f
 	return sword
 
 func _sword_ready() -> bool:
-	return is_instance_valid(thrown_sword) and not thrown_sword.gone
+	return is_instance_valid(thrown_sword) and thrown_sword.can_blink()
 
 ## A sword settled (RioSword): bots blink to one in a foe, or to any while they are in the air
 ## (recovering toward a platform); people press K again.
@@ -770,7 +769,7 @@ func _flurry_start() -> void:
 		# seed 2002, 2026-11-25).
 		var standing: Array[Node2D] = []
 		for foe in targets:
-			if is_instance_valid(foe):
+			if _is_local_target(foe):
 				standing.append(foe)
 		targets = standing
 		var target: Node2D = targets[index % targets.size()] if not targets.is_empty() else null

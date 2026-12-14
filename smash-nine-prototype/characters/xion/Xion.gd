@@ -576,25 +576,22 @@ func character_on_hit() -> void:
 		attack_lock_timer = 0.0
 
 func character_on_respawn() -> void:
+	character_cleanup()
+	character_refill()
+	since_shot = 0.0
+	shot_timer = 0.0
+	air_roll_available = true
+	recoil_available = true
+
+func character_cleanup() -> void:
 	if dive_timer > 0.0:
 		_dive_end(false)
 	_clear_double()
-	_end_barrage()
+	# Cancelling a barrage on transfer must not run its end-of-barrage reload.
+	barrage_timer = 0.0
 	attack_lock_timer = 0.0
-	ammo = magazine_size()
-	reload_timer = 0.0
-	since_shot = 0.0
-	shot_timer = 0.0
-	roll_cooldown_timer = 0.0
 	roll_invulnerable_timer = 0.0
-	double_cooldown_timer = 0.0
-	air_roll_available = true
-	recoil_available = true
 	last_hit_foe = null
-	_update_reload_ring()
-
-func character_cleanup() -> void:
-	character_on_respawn()
 
 ## A full magazine and every skill ready (practice mode's E).
 func character_refill() -> void:

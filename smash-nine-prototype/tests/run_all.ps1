@@ -36,6 +36,7 @@ $tests += @("test_practice_mode")
 $tests += @("test_freed_targets")
 $tests += @("test_gamepad")
 $tests += @("test_fighter_names")
+$tests += @("test_phase15_state_integrity")
 $failed = @()
 $certificateNoise = 0
 

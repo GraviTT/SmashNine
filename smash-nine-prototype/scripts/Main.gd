@@ -379,7 +379,6 @@ func _process(delta: float) -> void:
 		_update_offscreen_ai_realm_movement()
 		_handle_portal_input()
 		_handle_card_input()
-		_handle_test_controls()
 	_update_camera_follow()
 	_update_hud()
 
@@ -684,7 +683,7 @@ func _handle_portal_input() -> void:
 	if not Input.is_action_just_pressed(PORTAL_USE_ACTION):
 		return
 	var human := _get_human_player()
-	if not _is_alive(human) or not human.is_on_floor():
+	if not _is_alive(human) or not human.is_on_floor() or not human.can_use_portal():
 		return
 	for portal in _get_portals_for_realm(human.realm_index):
 		var rect: Rect2 = portal.rect
@@ -700,7 +699,7 @@ func _move_through_portal(combatant: Node, portal: Dictionary) -> void:
 	var destination: int = portal.destination
 	AUDIO.sound(combatant, "portal")
 	layout.assign_combatant(combatant, destination)
-	combatant.reset_for_map(portal.entry_position, layout.get_spawn_points(destination))
+	combatant.transit_to_map(portal.entry_position, layout.get_spawn_points(destination))
 	_sync_combatant_visibility()
 
 func get_ai_navigation_points_for_realm(realm_index: int) -> Array[Vector2]:
@@ -715,7 +714,7 @@ func get_ai_portals_for_realm(realm_index: int) -> Array:
 	return _get_portals_for_realm(realm_index)
 
 func move_ai_through_portal(ai_player: Node, portal: Dictionary) -> void:
-	if not _is_alive(ai_player) or not director.is_playable(portal.destination):
+	if not _is_alive(ai_player) or not ai_player.can_use_portal() or not director.is_playable(portal.destination):
 		return
 	_move_through_portal(ai_player, portal)
 
@@ -745,7 +744,7 @@ func _update_offscreen_ai_realm_movement() -> void:
 func _can_update_offscreen_ai(combatant: Node) -> bool:
 	if not _is_alive(combatant) or combatant.is_human or combatant.is_dummy:
 		return false
-	if combatant.realm_index == current_map_index:
+	if combatant.realm_index == current_map_index or not combatant.can_use_portal():
 		return false
 	return director.is_playable(combatant.realm_index) and combatant.get("ai_controller") != null
 
@@ -885,28 +884,6 @@ func _update_debug_text() -> void:
 		var status := "OUT" if p.is_defeated else "R%d" % (p.realm_index + 1)
 		lines.append("%-6s %-4s HP %3.0f/%3.0f  S%2d  KO%d  ult %2.0f  %s" % [FIGHTER_NAMES.plain(p), status, p.hp, p.max_hp, p.souls, p.score, p.ultimate_cooldown_timer, ",".join(p.upgrades)])
 	hud.set_debug_text("\n".join(lines))
-
-func _handle_test_controls() -> void:
-	# In practice H changes the target, and PracticeSession reads it.
-	if is_instance_valid(practice_session):
-		return
-	if Input.is_action_just_pressed("toggle_dummy"):
-		_toggle_dummy()
-
-func _toggle_dummy() -> void:
-	if is_instance_valid(dummy):
-		dummy.queue_free()
-		dummy = null
-		_show_message(tr("Training dummy removed."))
-		return
-	dummy = PLAYER_FACTORY.create()
-	add_child(dummy)
-	dummy.global_position = spawn_points.pick_random()
-	dummy.setup_dummy(99)
-	layout.assign_combatant(dummy, current_map_index)
-	dummy.respawned.connect(_on_combatant_respawned)
-	_sync_combatant_visibility()
-	_show_message(tr("Training dummy spawned. Press H again to remove it."))
 
 func _show_message(text: String) -> void:
 	hud.show_message(text)

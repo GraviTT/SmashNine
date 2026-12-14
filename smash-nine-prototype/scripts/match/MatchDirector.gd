@@ -205,7 +205,7 @@ func _relocate_trapped_combatants(collapsed_realms: Array) -> void:
 	for combatant in trapped:
 		var destination := find_safe_realm(combatant.realm_index)
 		layout.assign_combatant(combatant, destination)
-		combatant.reset_for_map(layout.pick_spawn(destination), layout.get_spawn_points(destination))
+		combatant.transit_to_map(layout.pick_spawn(destination), layout.get_spawn_points(destination))
 		combatant_relocated.emit(combatant, destination)
 		combatant.apply_environment_damage(_spare_last_standing(combatant, COLLAPSE_PENALTY))
 		if _is_alive(combatant):

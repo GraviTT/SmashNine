@@ -64,9 +64,19 @@ func _show_stuck_art() -> void:
 		flying.queue_free()
 	art = rest
 
-## True while it sticks in a fighter or monster that is still up.
+func _same_realm(body: Node) -> bool:
+	var realm: Variant = body.get("realm_index")
+	return is_instance_valid(source) and (realm == null or realm == source.realm_index)
+
+## K can still blink to a flying sword or a wall. Never use a departed
+## fighter's last position as the fallback for an empty sword.
+func can_blink() -> bool:
+	return not gone and not is_queued_for_deletion() and is_instance_valid(source) \
+		and (not is_instance_valid(stuck_body) or _same_realm(stuck_body))
+
+## Checked before each I cut (including after awaits) and again at expiry.
 func has_target() -> bool:
-	return stuck and is_instance_valid(stuck_body) and not _is_down(stuck_body)
+	return stuck and can_blink() and is_instance_valid(stuck_body) and not _is_down(stuck_body)
 
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(source):
@@ -94,6 +104,9 @@ func _physics_process(delta: float) -> void:
 func _ride(delta: float) -> void:
 	waited += delta
 	if is_instance_valid(stuck_body):
+		if not _same_realm(stuck_body):
+			expire()
+			return
 		if _is_down(stuck_body):
 			stuck_body = null
 		else:
@@ -102,7 +115,8 @@ func _ride(delta: float) -> void:
 		expire()
 
 func _home(delta: float) -> void:
-	if not is_instance_valid(homing_target) or _is_down(homing_target):
+	if not is_instance_valid(homing_target) or not _same_realm(homing_target) or _is_down(homing_target):
+		homing_target = null
 		return
 	var wanted := (homing_target.global_position + GAME_SCALE.BODY_CENTRE - global_position).normalized()
 	var turn := clampf(direction.angle_to(wanted), -HOMING_RATE * delta, HOMING_RATE * delta)
@@ -122,7 +136,7 @@ func _on_body_entered(body: Node) -> void:
 	if not is_instance_valid(source):
 		_discard_orphaned_projectile()
 		return
-	if stuck or body == source or not body.has_method("apply_hit"):
+	if gone or stuck or body == source or not body.has_method("apply_hit") or not _same_realm(body):
 		return
 	if body.has_method("is_owned_by") and body.is_owned_by(source):
 		return
@@ -136,14 +150,20 @@ func _on_body_entered(body: Node) -> void:
 	_stick.call_deferred(body as Node2D)
 
 func _stick(body: Node2D) -> void:
-	if stuck:
+	if gone or stuck or is_queued_for_deletion():
 		return
+	if is_instance_valid(body) and not _same_realm(body):
+		expire()
+		return
+	homing_target = null
 	stuck = true
 	set_deferred("monitoring", false)
 	_show_stuck_art()
 	stuck_body = body
 	if is_instance_valid(stuck_body):
 		stuck_offset = global_position - stuck_body.global_position
+		if stuck_body.has_signal("relocating"):
+			stuck_body.relocating.connect(expire.unbind(1), CONNECT_ONE_SHOT)
 	if is_instance_valid(source) and source.has_method("on_sword_stuck"):
 		source.on_sword_stuck(self)
 
@@ -152,6 +172,8 @@ func expire() -> void:
 	if gone:
 		return
 	gone = true
+	stuck_body = null
+	homing_target = null
 	set_physics_process(false)
 	set_deferred("monitoring", false)
 	var tween := create_tween()

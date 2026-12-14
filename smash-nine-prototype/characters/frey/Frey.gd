@@ -175,12 +175,12 @@ func character_on_hit() -> void:
 	_reset_combo()
 
 func character_on_respawn() -> void:
-	character_on_hit()
+	character_cleanup()
 	wing_uses = 0
 
 func character_cleanup() -> void:
 	character_on_hit()
-	wing_uses = 0
+	wing_strike_timer = 0.0
 
 # --- Passive: Valkyrie wings ---
 
@@ -559,9 +559,16 @@ func _pull_caught() -> void:
 				continue
 			if target.global_position.distance_to(centre) <= radius and not target.is_guarding:
 				ultimate_caught.append(target)
-	for target in ultimate_caught:
-		if is_instance_valid(target) and not target.is_defeated:
-			target.apply_grab_pull(centre, ULTIMATE_PULL_SPEED)
+				_watch_relocation(target, _drop_light_target)
+	for i in range(ultimate_caught.size() - 1, -1, -1):
+		var target: Variant = ultimate_caught[i]
+		if not _is_local_target(target):
+			ultimate_caught.remove_at(i)
+			continue
+		target.apply_grab_pull(centre, ULTIMATE_PULL_SPEED)
+
+func _drop_light_target(target: Node) -> void:
+	ultimate_caught.erase(target)
 
 func _release_caught() -> void:
 	ultimate_pulling = false
