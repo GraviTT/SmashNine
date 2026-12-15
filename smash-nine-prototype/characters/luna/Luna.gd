@@ -100,7 +100,7 @@ const MARK_BURST_STUN := 3.0
 ## Brave J "브레이브 러시" (Brave Rush): each hit starts with a short dash ahead; a foe met on the way
 ## (BRAVE_RUSH_REACH ahead, body to body) stops her in front of it and she strikes at once: jab,
 ## body kick, then a launching spin kick. Never sooner than BRAVE_RUSH_MIN_TIME after the press.
-const BRAVE_RUSH_SPEED := 620.0
+const BRAVE_RUSH_SPEED := 620.0 * GAME_SCALE.DASH
 const BRAVE_RUSH_TIME := 0.14
 const BRAVE_RUSH_MIN_TIME := 0.05
 const BRAVE_RUSH_REACH := 72.0
@@ -114,8 +114,8 @@ const PURIFY_RANGE := 560.0
 ## meets (GRAB_REACH, body centre to body centre), holds it GRAB_HOLD_TIME and throws it: up when up
 ## is held, else left or right as held, else ahead.
 const GRAB_STARTUP := 0.08
-const GRAB_DASH_SPEED := 760.0
-const GRAB_DASH_TIME := 0.18
+const GRAB_DASH_SPEED := 760.0 * GAME_SCALE.DASH
+const GRAB_DASH_TIME := 0.18 * GAME_SCALE.DASH_TIME
 const GRAB_REACH := 64.0
 const GRAB_HOLD_TIME := 0.3
 const GRAB_HOLD_OFFSET := 46.0
@@ -321,7 +321,7 @@ func character_physics_process(delta: float) -> void:
 		transformation_timer = maxf(transformation_timer - delta, 0.0)
 	elif is_instance_valid(heart_laser):
 		movement_freeze_timer = maxf(movement_freeze_timer, 0.06)
-		attack_lock_timer = maxf(attack_lock_timer, 0.12)
+		attack_lock_timer = maxf(attack_lock_timer, GAME_SCALE.tempo(0.12))
 	_update_transformation_visual(delta)
 	if transformation_timer <= 0.0 and not transformation_finishing and attack_lock_timer <= 0.0 and skill_dash_timer <= 0.0:
 		_end_transformation()
@@ -487,7 +487,7 @@ func _warp_start() -> void:
 		warp_air_available = false
 	# Crouch and vanish over the start-up; she reappears swinging the staff (frame 3) as she warps.
 	_start_attack(WARP_STARTUP, WARP_RECOVERY, Callable(self, "_warp"), Vector2i(-1, -1), &"star_warp")
-	_freeze_movement(WARP_STARTUP)
+	_freeze_movement(attack_startup)
 	velocity = Vector2(velocity.x * 0.3, minf(velocity.y, 0.0) * 0.3)
 
 func _warp() -> void:
@@ -552,6 +552,7 @@ func transform_time(frames: int) -> float:
 
 func _transformation_start() -> void:
 	_reset_brave_combo()
+	# The transformation is a D39 animation clock. Keep the burst on drawing 9.
 	var motion_time := transform_time(TRANSFORM_FRAMES)
 	var burst_time := transform_time(TRANSFORM_BURST_FRAME)
 	_begin_attack_lock(motion_time, burst_time)
@@ -573,7 +574,7 @@ func _enter_transformation() -> void:
 	transformation_finishing = false
 	transformation_timer = TRANSFORMATION_DURATION
 	transformation_visual_time = 0.0
-	attack_lock_timer = minf(attack_lock_timer, 0.12)
+	attack_lock_timer = minf(attack_lock_timer, GAME_SCALE.tempo(0.12))
 	_create_transformation_aura()
 	_play_star_bloom(Vector2(0, -34), 62.0, Color(1.0, 0.86, 0.32, 0.92), 0.22)
 	VFX.spawn(self, "luna_ult_transform", Vector2(0, -42), Vector2.ONE * 1.4 * GAME_SCALE.COMBAT, false, 5, Color(1, 1, 1, VFX.ULTIMATE_FLASH_ALPHA), true)
@@ -620,16 +621,25 @@ func _perform_brave_basic(attack_type: String) -> void:
 
 ## The Brave attack row reads jab, body kick, spinning kick: each hit plays its own two frames.
 func _brave_rush_start(step: int) -> void:
-	var recovery: float = BRAVE_RUSH_RECOVERY[step]
-	_begin_attack_lock(BRAVE_RUSH_TIME + recovery, BRAVE_RUSH_TIME)
-	_play_move_sprite_pose(&"brave_combo", step * 2, step * 2 + 1, BRAVE_RUSH_TIME + recovery, step * 2, step * 2 + 1, BRAVE_RUSH_TIME)
+	var close := _rush_foe_ahead() != null
+	var close_chain := close and step > 0 and hitstop_timer > 0.0
+	# A confirmed close follow-up has no dash to wait out if the foe rises
+	# during wind-up. The swing still has to connect on its own.
+	var startup := GAME_SCALE.tempo(BRAVE_RUSH_MIN_TIME if close_chain else BRAVE_RUSH_TIME)
+	_begin_attack_lock(startup + GAME_SCALE.tempo(BRAVE_RUSH_RECOVERY[step]), startup)
+	# Contact can shorten the approach. Show the second drawing on the actual strike.
+	var first := step * 2
+	_play_move_sprite_pose(&"brave_combo", first, first, startup, first, first)
 	_play_attack_windup()
 	brave_rush_step = step
 	brave_rush_time = 0.0
-	if _rush_foe_ahead() != null:
+	if close_chain:
+		# Only D62's extra minimum wind-up can overlap hitstop, never recovery.
+		brave_rush_time = clampf(GAME_SCALE.tempo(BRAVE_RUSH_MIN_TIME) - BRAVE_RUSH_MIN_TIME, 0.0, hitstop_timer)
+	if close:
 		return
-	skill_dash_velocity = Vector2(facing * BRAVE_RUSH_SPEED * GAME_SCALE.WORLD, 0.0)
-	skill_dash_timer = BRAVE_RUSH_TIME
+	skill_dash_velocity = Vector2(facing * BRAVE_RUSH_SPEED, 0.0)
+	skill_dash_timer = BRAVE_RUSH_TIME * GAME_SCALE.DASH_TIME
 
 func _update_brave_rush(delta: float) -> void:
 	if brave_rush_step < 0:
@@ -639,9 +649,9 @@ func _update_brave_rush(delta: float) -> void:
 	if foe != null and skill_dash_timer > 0.0:
 		skill_dash_timer = 0.0
 		_end_skill_dash()
-	if brave_rush_time < BRAVE_RUSH_MIN_TIME:
+	if brave_rush_time < GAME_SCALE.tempo(BRAVE_RUSH_MIN_TIME):
 		return
-	if foe != null or brave_rush_time >= BRAVE_RUSH_TIME:
+	if foe != null or brave_rush_time >= attack_startup:
 		_brave_rush_strike(foe)
 
 func _brave_rush_strike(foe: Node2D) -> void:
@@ -651,7 +661,11 @@ func _brave_rush_strike(foe: Node2D) -> void:
 	_end_skill_dash()
 	if foe != null:
 		_close_in_on(foe)
-	attack_lock_timer = BRAVE_RUSH_RECOVERY[step]
+	attack_startup = minf(attack_startup, brave_rush_time)
+	attack_elapsed = maxf(attack_elapsed, attack_startup)
+	attack_lock_timer = GAME_SCALE.tempo(BRAVE_RUSH_RECOVERY[step])
+	var strike := step * 2 + 1
+	_play_move_sprite_pose(&"brave_combo", strike, strike, attack_lock_timer, strike, strike)
 	match step:
 		0:
 			_brave_jab()
@@ -814,14 +828,14 @@ func _reset_brave_combo() -> void:
 func _brave_grab_start() -> void:
 	_reset_brave_combo()
 	# brave_grab: the reaching dash (1), the catch and pull (2-4) while she holds, the throw (5-6).
-	_start_attack(GRAB_STARTUP, GRAB_DASH_TIME + GRAB_WHIFF_RECOVERY, Callable(self, "_brave_grab_dash"), Vector2i(1, 1), &"brave_grab", Vector2i(0, 0))
+	_start_attack(GRAB_STARTUP, GRAB_WHIFF_RECOVERY, Callable(self, "_brave_grab_dash"), Vector2i(1, 1), &"brave_grab", Vector2i(0, 0), GRAB_DASH_TIME)
 
 func _brave_grab_dash() -> void:
 	var direction := _get_late_skill_direction()
 	if absf(direction.x) > 0.2:
 		facing = 1 if direction.x > 0.0 else -1
 	velocity = direction * 120.0
-	skill_dash_velocity = direction * GRAB_DASH_SPEED * GAME_SCALE.WORLD
+	skill_dash_velocity = direction * GRAB_DASH_SPEED
 	skill_dash_timer = GRAB_DASH_TIME
 	grab_dash_timer = GRAB_DASH_TIME
 	body.rotation = direction.angle() if direction.x >= 0.0 else direction.angle() - PI
@@ -863,14 +877,14 @@ func _grab(foe: Node2D) -> void:
 		# A monster cannot be held: the dash just strikes it.
 		if foe.apply_hit(self, THROW_DAMAGE, 420.0, Vector2(facing, -0.3)) != false:
 			_remember_purify(foe)
-		attack_lock_timer = GRAB_WHIFF_RECOVERY
+		attack_lock_timer = GAME_SCALE.tempo(GRAB_WHIFF_RECOVERY)
 		return
 	if not foe.apply_grab_hold(self, _hold_point(), GRAB_HOLD_TIME + 0.1):
 		return
 	grabbed = foe
 	_watch_relocation(foe, _drop_target)
 	grab_hold_timer = GRAB_HOLD_TIME
-	attack_lock_timer = GRAB_HOLD_TIME + THROW_RECOVERY
+	attack_lock_timer = GRAB_HOLD_TIME + GAME_SCALE.tempo(THROW_RECOVERY)
 	_freeze_movement(GRAB_HOLD_TIME)
 	_play_move_sprite_pose(&"brave_grab", 0, 1, GRAB_HOLD_TIME, 1, 3)
 	_play_star_bloom(Vector2(30 * facing, -34), 26.0, BRAVE_IMPACT_COLOR, 0.12)
@@ -882,8 +896,8 @@ func _throw() -> void:
 	var target := grabbed
 	grabbed = null
 	var launch := _throw_velocity()
-	attack_lock_timer = THROW_RECOVERY
-	_play_move_sprite_pose(&"brave_grab", 2, 5, THROW_RECOVERY, 4, 5)
+	attack_lock_timer = GAME_SCALE.tempo(THROW_RECOVERY)
+	_play_move_sprite_pose(&"brave_grab", 2, 5, attack_lock_timer, 4, 5)
 	if not _is_local_target(target) or not target.is_grabbed_by(self):
 		return
 	target.release_grab_hold(self)
@@ -915,7 +929,7 @@ func _release_grab() -> void:
 
 func _cyclone_start() -> void:
 	_reset_brave_combo()
-	_start_attack(CYCLONE_STARTUP, CYCLONE_TIME, Callable(self, "_spin_cyclone"), Vector2i(-1, -1), &"luna_breaker", Vector2i(0, 1))
+	_start_attack(CYCLONE_STARTUP, 0.0, Callable(self, "_spin_cyclone"), Vector2i(-1, -1), &"luna_breaker", Vector2i(0, 1), CYCLONE_TIME)
 
 func _spin_cyclone() -> void:
 	cyclone_timer = CYCLONE_TIME
@@ -941,8 +955,8 @@ func _update_cyclone(delta: float) -> void:
 func _fire_cyclone() -> void:
 	cyclone_timer = 0.0
 	_clear_cyclone()
-	attack_lock_timer = CYCLONE_FIRE_RECOVERY
-	_play_move_sprite_pose(&"luna_breaker", 3, 5, CYCLONE_FIRE_RECOVERY, 3, 5)
+	attack_lock_timer = GAME_SCALE.tempo(CYCLONE_FIRE_RECOVERY)
+	_play_move_sprite_pose(&"luna_breaker", 3, 5, attack_lock_timer, 3, 5)
 	var horizontal := _get_late_horizontal_direction()
 	if horizontal != 0:
 		facing = horizontal
@@ -999,13 +1013,14 @@ func _star_beam_start() -> void:
 	transformation_finishing = true
 	transformation_timer = 0.0
 	_reset_brave_combo()
-	_begin_attack_lock(0.16 + BEAM_TIME, 0.14)
+	var startup := GAME_SCALE.tempo(0.14)
+	_begin_attack_lock(startup + BEAM_TIME + GAME_SCALE.tempo(0.02), startup)
 	var serial := attack_serial
-	_play_move_sprite_pose(&"heart_laser", -1, -1, 0.16 + BEAM_TIME)
-	_freeze_movement(0.14)
+	_play_move_sprite_pose(&"heart_laser", -1, -1, attack_lock_timer, -1, -1, startup)
+	_freeze_movement(startup)
 	velocity = Vector2.ZERO
 	_play_finale_charge()
-	var completed := await _wait_action(0.14)
+	var completed := await _wait_action(startup)
 	# Cleanup or a new cast owns the state once the cast id changes.
 	if cast_id != heart_laser_cast_id:
 		return

@@ -6,7 +6,9 @@ func run_cases() -> void:
 	var late := await jump_attack(1)
 	var boundary := await jump_attack(1, true)
 	var next := await jump_attack(2, true)
-	observe("P0-4a", {"W_plus_one": late.airborne and late.vy < 0 and late.type == "air_up" and chord.type == "up"},
+	# D62 intentionally restores the W chord and the airborne J one tick later.
+	observe("P0-4a", {"missing_shared_input": chord.both_actions != [true, true],
+		"wrong_direction": chord.type != "up" or late.type != "air_up" or not late.airborne or late.vy >= 0},
 		{"same_frame": chord, "one_later": late, "in_physics_1": boundary, "in_physics_2": next})
 	await guard_and_buffer()
 	await economy()
@@ -43,7 +45,7 @@ func guard_trial(kind: String) -> Dictionary:
 	var p := fighter("frey", 0, -1, true)
 	var enemy := fighter("frey", 200)
 	await frames(5)
-	key(KEY_SHIFT, true)
+	key(KEY_SPACE, true)
 	await frames(9)
 	require(p.is_guarding and p.guard_direction == Vector2.RIGHT and p.guard_parry_timer == 0, "Right block not ready")
 	var hp: float = p.hp
@@ -70,11 +72,11 @@ func guard_trial(kind: String) -> Dictionary:
 	sample.held = Input.is_action_pressed("guard")
 	sample.ready = p.is_on_floor() and p.hitstun_timer <= 0 and p.guard_recovery_timer <= 0
 	sample.reengaged = p.is_guarding
-	key(KEY_SHIFT, false)
+	key(KEY_SPACE, false)
 	if kind == "diagonal":
-		key(KEY_SHIFT, true)
+		key(KEY_SPACE, true)
 		sample.repress = p.is_guarding
-		key(KEY_SHIFT, false)
+		key(KEY_SPACE, false)
 	return sample
 
 func early_key(code: Key) -> Dictionary:
@@ -82,9 +84,10 @@ func early_key(code: Key) -> Dictionary:
 	var p := fighter("luna", 0, -1, true)
 	await frames(5)
 	tap(KEY_J)
-	await frames(15)
+	# Sample the tick closest to 50 ms before the scaled lock expires.
+	await frames(roundi((p.attack_lock_timer - 0.05) * 60.0))
 	var left: float = p.attack_lock_timer
-	require(near(left, 0.05), "Expected 50 ms of normal J recovery")
+	require(absf(left - 0.05) <= 0.5 / 60.0, "Expected about 50 ms of normal J recovery")
 	tap(code)
 	var buffer: float = p.attack_buffer_timer
 	await frames(10)

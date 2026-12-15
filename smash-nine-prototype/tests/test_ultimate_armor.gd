@@ -109,10 +109,12 @@ func _test_frey_dive_armor() -> void:
 	var foe := _fighter("luna", 2, Vector2(60, -600))
 	await physics_frame
 	frey.ultimate()
-	# Since 2026-11-03 (D44) the light shines for ULTIMATE_LIGHT_TIME (0.45 s) before the dive.
-	for frame in 30:
+	# Check the first dive tick, still inside the original 0.6 s armor.
+	for frame in 36:
 		await physics_frame
-	if not bool(frey.ultimate_diving):
+		if frey.ultimate_diving:
+			break
+	if not frey.ultimate_diving or frey.ultimate_armor_timer <= 0.0:
 		_fail("Test setup: Frey's air ultimate should dive")
 		return
 	frey.apply_hit(foe, 6.0, 380.0, Vector2(-1, -0.2))

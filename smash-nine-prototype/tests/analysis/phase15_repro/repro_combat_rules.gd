@@ -21,6 +21,7 @@ func brave_lock() -> void:
 	require(luna.transformed and luna._can_start_attack(), "Brave Luna not ready")
 	var xion := fighter("xion", 14)
 	luna.ultimate()
+	var startup: float = luna.attack_startup
 	var epoch: int = luna.action_epoch
 	var pin_frame := -1
 	xion.skill_three()
@@ -28,7 +29,7 @@ func brave_lock() -> void:
 		await physics_frame
 		if luna.is_pinned() and pin_frame < 0:
 			pin_frame = i + 1
-	require(pin_frame > 0 and pin_frame / 60.0 < 0.14, "Double missed beam startup")
+	require(pin_frame > 0 and pin_frame / 60.0 < startup, "Double missed beam startup")
 	var canceled: bool = luna.action_epoch != epoch
 	await frames(390)
 	var flags := [luna.transformed, luna.transformation_finishing, luna.transformation_timer]
@@ -54,7 +55,7 @@ func wave_trial(laser: bool) -> Dictionary:
 			waves.append(Engine.get_physics_frames()))
 	frey.ultimate()
 	var armor_start: float = frey.ultimate_armor_timer
-	require(frey.ultimate_pulling and frey.is_on_floor(), "Frey pre-light failed")
+	require(frey.attack_startup > 0.0 and frey.is_on_floor(), "Frey pre-light failed")
 	if laser:
 		luna._spawn_star_beam(Vector2.RIGHT)
 	var peak := 0.0
@@ -62,6 +63,8 @@ func wave_trial(laser: bool) -> Dictionary:
 	var absorbed := false
 	for i in 36:
 		await physics_frame
+		if i == 8:
+			require(frey.ultimate_pulling, "Frey light failed")
 		if frey.hitstun_timer > peak:
 			peak = frey.hitstun_timer
 			active = frey.ultimate_armor_timer
@@ -145,7 +148,8 @@ func seals(both: bool) -> Dictionary:
 	if both:
 		a.skill_one()
 	b.skill_one()
-	await frames(34)
+	# Let the placement recovery end before activating either seal.
+	await frames(ceili(b.attack_lock_timer * Engine.physics_ticks_per_second) + 1)
 	require(b.seals.size() == 1 and (not both or a.seals.size() == 1), "Seal placement failed")
 	var burst: Array = []
 	b.seals[0].removed.connect(func(seal: Node) -> void:

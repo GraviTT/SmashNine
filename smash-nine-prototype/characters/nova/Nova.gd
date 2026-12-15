@@ -76,8 +76,8 @@ const ULTIMATE_FOE_SPIN := 3.2
 const ULTIMATE_MIN_ORBIT_RADIUS := 60.0
 const ULTIMATE_MAX_ORBIT_RADIUS := 200.0
 const ULTIMATE_ORBIT_SPEED := 900.0
-const ULTIMATE_LAUNCH_SPEED := 1150.0 * GAME_SCALE.WORLD
-const ULTIMATE_LAUNCH_DURATION := 0.4
+const ULTIMATE_LAUNCH_SPEED := 1150.0 * GAME_SCALE.DASH
+const ULTIMATE_LAUNCH_DURATION := 0.4 * GAME_SCALE.DASH_TIME
 const ULTIMATE_LAUNCH_DAMAGE := 14.0
 const ULTIMATE_LAUNCH_KNOCKBACK := 520.0
 const ULTIMATE_FALL_ACCEL := 2600.0
@@ -598,7 +598,7 @@ func _sphere_start() -> void:
 	sphere_active = true
 	sphere_timer = ULTIMATE_SPHERE_TIME
 	sphere_falling = false
-	_begin_attack_lock(maxf(attack_lock_timer, 0.16))
+	_begin_attack_lock(maxf(attack_lock_timer, GAME_SCALE.tempo(0.16)))
 	# The sphere appears at once; only the body's cast pose is longer, so its drawings play at the
 	# row's adopted speed (D39): the strike drawing at SLINGSHOT_POSE_STRIKE.
 	_play_move_sprite_pose(&"slingshot_start", -1, -1, SLINGSHOT_POSE_STRIKE + 0.107, -1, -1, SLINGSHOT_POSE_STRIKE)
@@ -637,11 +637,8 @@ func _update_ultimate(delta: float) -> void:
 	elif ultimate_phase == ULTIMATE_LAUNCH:
 		ultimate_elapsed += delta
 		attack_lock_timer = maxf(attack_lock_timer, 0.12)
-		skill_dash_velocity = ultimate_launch_direction * ULTIMATE_LAUNCH_SPEED
-		skill_dash_timer = 0.06
-		_set_character_rotation(ultimate_launch_direction.angle())
 		var collided_with_world := ultimate_elapsed > 0.04 and get_slide_collision_count() > 0
-		if collided_with_world or ultimate_elapsed >= ULTIMATE_LAUNCH_DURATION:
+		if collided_with_world or skill_dash_timer <= 0.0:
 			_finish_ultimate_launch()
 
 ## The way a player holds (eight directions), or along the orbit.
@@ -658,6 +655,10 @@ func _begin_ultimate_launch(direction: Vector2) -> void:
 	ultimate_phase = ULTIMATE_LAUNCH
 	ultimate_elapsed = 0.0
 	ultimate_launch_direction = direction.normalized() if direction.length() > 0.01 else Vector2(facing, 0.0)
+	# A single timed dash takes the fractional last step shown in the preview.
+	skill_dash_velocity = ultimate_launch_direction * ULTIMATE_LAUNCH_SPEED
+	skill_dash_timer = ULTIMATE_LAUNCH_DURATION
+	_set_character_rotation(ultimate_launch_direction.angle())
 	if absf(ultimate_launch_direction.x) > 0.18:
 		facing = signi(int(signf(ultimate_launch_direction.x)))
 	collision_mask = ultimate_saved_collision_mask
@@ -669,7 +670,7 @@ func _begin_ultimate_launch(direction: Vector2) -> void:
 func _finish_ultimate_launch() -> void:
 	_stop_ultimate_motion()
 	velocity = ultimate_launch_direction * 180.0
-	attack_lock_timer = maxf(attack_lock_timer, 0.3)
+	attack_lock_timer = maxf(attack_lock_timer, GAME_SCALE.tempo(0.3))
 
 ## Her orbit or launch ends (the sphere carries on).
 func _stop_ultimate_motion() -> void:

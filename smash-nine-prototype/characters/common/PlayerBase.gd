@@ -55,7 +55,7 @@ const ATTACK_AIR_MOBILITY := 0.72
 const ATTACKER_HITSTOP := 0.045
 const VICTIM_HITSTOP := 0.065
 const AIR_ATTACK_LANDING_RECOVERY := 0.075
-const SKILL_DASH_DECAY := 2100.0 * GAME_SCALE.WORLD
+const SKILL_DASH_DECAY := 2100.0 * GAME_SCALE.DASH
 const WORLD_LAYER := 1
 const PLAYER_LAYER := 2
 const MONSTER_LAYER := 4
@@ -99,8 +99,8 @@ const ULTIMATE_COOLDOWN := 30.0
 ## approved are in reports/soul-cards-2026-11-24/; the others are the first values put in
 ## (reports/soul-cards-2026-11-26/ lists them).
 ## Air Dash: in the air the guard key dashes ahead (speed x time, about 120 px), once before landing.
-const AIR_DASH_SPEED := 480.0 * GAME_SCALE.WORLD
-const AIR_DASH_TIME := 0.17
+const AIR_DASH_SPEED := 480.0 * GAME_SCALE.DASH
+const AIR_DASH_TIME := 0.17 * GAME_SCALE.DASH_TIME
 ## Meteor Landing: a landing from at least this drop (px from the top of the airtime; a full jump is
 ## 200-235) hits both sides for about one basic hit and lifts.
 const METEOR_DROP := 300.0
@@ -560,10 +560,6 @@ func _physics_process(delta: float) -> void:
 	if sprite_action_timer <= 0.0:
 		sprite_action = &""
 		_end_sprite_pose()
-	var was_skill_dashing := skill_dash_timer > 0.0
-	skill_dash_timer = maxf(skill_dash_timer - delta, 0.0)
-	if was_skill_dashing and skill_dash_timer <= 0.0:
-		_end_skill_dash()
 	character_physics_process(delta)
 	hitstun_timer = _tick_lock(hitstun_timer, delta)
 	if hitstun_timer > 0.0:
@@ -577,6 +573,11 @@ func _physics_process(delta: float) -> void:
 	_try_buffered_attack(delta)
 	_apply_movement(delta)
 	_handle_landing_state()
+	# Spend dash time after moving so a dash started between ticks gets its first step.
+	if skill_dash_timer > 0.0:
+		skill_dash_timer = _tick_lock(skill_dash_timer, delta)
+		if skill_dash_timer <= 0.0:
+			_end_skill_dash()
 	_update_character_sprite()
 	_update_motion_overlay()
 	if global_position.y > ringout_y or global_position.x < blast_left or global_position.x > blast_right:
@@ -698,7 +699,7 @@ func _read_human_input(delta: float) -> void:
 		jump_buffer_timer = 0.0
 		return
 	move_input = Input.get_axis("move_left", "move_right")
-	# Space jumps. PadInput also sends jump for A, D-pad up and full stick tilt.
+	# W/Up jump and aim up. PadInput sends jump for A, D-pad up and full stick tilt.
 	if Input.is_action_just_pressed("jump"):
 		jump_buffer_timer = JUMP_BUFFER
 	else:
@@ -904,9 +905,11 @@ func _apply_movement(delta: float) -> void:
 		skill_dash_velocity = Vector2.ZERO
 		return
 	if skill_dash_timer > 0.0:
-		velocity = skill_dash_velocity + knockback_velocity
+		# A fractional last tick covers only the distance left, even at lower game speeds.
+		var dash_velocity := skill_dash_velocity * minf(skill_dash_timer / delta, 1.0)
+		velocity = dash_velocity + knockback_velocity
 		move_and_slide()
-		velocity -= skill_dash_velocity
+		velocity -= dash_velocity
 		velocity -= knockback_velocity
 		_apply_player_soft_collision(delta)
 		knockback_velocity = knockback_velocity.move_toward(Vector2.ZERO, current_knockback_decay * delta)
@@ -1402,18 +1405,30 @@ func _begin_attack_lock(duration: float, startup := 0.0) -> void:
 	current_attack_started_airborne = not is_on_floor()
 
 ## pose: frames of the attack row this move plays (first, last), or (-1, -1) for the whole row.
-func _start_attack(startup: float, recovery: float, action: Callable, pose := Vector2i(-1, -1), move_row := &"", move_pose := Vector2i(-1, -1)) -> void:
-	_begin_attack_lock(startup + recovery, startup)
+## Pass active time (e.g. a dash or a channel) separately from recovery.
+func _start_attack(startup: float, recovery: float, action: Callable, pose := Vector2i(-1, -1), move_row := &"", move_pose := Vector2i(-1, -1), active_time := 0.0) -> void:
+	startup = GAME_SCALE.tempo(startup)
+	recovery = GAME_SCALE.tempo(recovery)
+	var duration := startup + active_time + recovery
+	_begin_attack_lock(duration, startup)
 	if move_row != &"":
-		_play_move_sprite_pose(move_row, pose.x, pose.y, startup + recovery, move_pose.x, move_pose.y, startup)
+		_play_move_sprite_pose(move_row, pose.x, pose.y, duration, move_pose.x, move_pose.y, startup)
 	elif pose.x >= 0:
-		_play_sprite_pose(&"attack", pose.x, pose.y, startup + recovery, startup)
+		_play_sprite_pose(&"attack", pose.x, pose.y, duration, startup)
 	else:
-		_play_sprite_action(&"attack", startup + recovery)
+		_play_sprite_action(&"attack", duration)
 	var attack_facing := facing
 	_play_attack_windup()
 	if not await _wait_action(startup) or hitstun_timer > 0.0:
 		return
+	# A follow-up can be pressed during hitstop. Its physics timer keeps running
+	# while the pose and lock are frozen. Catch both up to the strike, never
+	# extending a recovery already shortened by landing.
+	if attack_elapsed < startup:
+		attack_elapsed = startup
+		attack_lock_timer = minf(attack_lock_timer, active_time + recovery)
+	if sprite_pose_last >= 0 and sprite_pose_elapsed < startup:
+		_advance_sprite_pose(startup - sprite_pose_elapsed)
 	facing = attack_facing
 	action.call()
 

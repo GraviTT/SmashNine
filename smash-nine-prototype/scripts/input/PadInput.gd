@@ -17,7 +17,7 @@ extends Node
 ##                       a little up only aims
 ##   A jump (with down held on a thin platform: through it)      X attack (J)
 ##   Y skill (K)     B skill (L)     RB third skill (U)     RT ultimate (I)
-##   LB guard (Shift)     LT portal (Q)     right stick left / up / right: soul card 1 / 2 / 3
+##   LB guard (Space)     LT portal (Q)     right stick left / up / right: soul card 1 / 2 / 3
 ##   Start           practice mode's menu, the story's pause; in menus Enter (Main.pad_menu_key)
 ##   Back            as Start in play; in menus Esc
 

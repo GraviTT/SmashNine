@@ -49,7 +49,7 @@ const CRIMSON := Color(0.92, 0.2, 0.3)
 
 # --- K: reload roll ---
 const ROLL_DISTANCE := 180.0
-const ROLL_TIME := 0.35
+const ROLL_TIME := 0.35 * GAME_SCALE.DASH_TIME
 const ROLL_INVULNERABLE := 0.2
 const ROLL_COOLDOWN := 1.5
 const ROLL_LOAD := 2
@@ -362,9 +362,10 @@ func _double_cast() -> void:
 	copy.configure(self, DOUBLE_LIFETIME, DOUBLE_SPEED, PIN_TIME, DOUBLE_HIT_SLOW, character_sprite if _uses_character_sprite() else null)
 	double = copy
 	bot_pin_time = 0.0
-	_begin_attack_lock(maxf(attack_lock_timer, CAST_RECOVERY))
+	var recovery := GAME_SCALE.tempo(CAST_RECOVERY)
+	_begin_attack_lock(maxf(attack_lock_timer, recovery))
 	# (2)-(3) the arm swept back as she calls her double, (4)-(5) guns ready again.
-	_play_move_sprite_pose(&"double_cast", -1, -1, CAST_RECOVERY, 1, 4)
+	_play_move_sprite_pose(&"double_cast", -1, -1, recovery, 1, 4)
 	if VFX.spawn(get_parent(), "xion_double_in", global_position, Vector2.ONE, false, 3) == null:
 		_play_ring(global_position + GAME_SCALE.BODY_CENTRE, CRIMSON, 0.2)
 

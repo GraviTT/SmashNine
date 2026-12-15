@@ -3,14 +3,15 @@ extends "res://characters/common/PlayerBase.gd"
 const ANIMATION := preload("res://characters/common/CharacterAnimation.gd")
 const VFX := preload("res://scripts/Vfx.gd")
 const COMBO_RESET_TIME := 0.46
+const FINISHER_STARTUP := 0.11
 ## Passive "발키리의 날개" (user 2026-11-03): in the air, hold jump to stop for a moment, then
 ## dash-slash a short way in one of eight directions (no direction held: she just drops). It is
 ## its own move but spends an air jump; after the dash, no jump or attack until she lands. Not
-## while she is flying from a hit. A tap in the air is still the air jump (on release). Players only.
+## while she is flying from a hit. A tap in the air is still the air jump (on release).
 const WING_HOLD_TIME := 0.15
 const WING_HOVER_TIME := 0.3
-const WING_DASH_SPEED := 760.0
-const WING_DASH_TIME := 0.12
+const WING_DASH_SPEED := 760.0 * GAME_SCALE.DASH
+const WING_DASH_TIME := 0.12 * GAME_SCALE.DASH_TIME
 const WING_DASH_REACH := 124.0
 ## Knockback she can still use the wings through (px/s): above it she is flying from a hit.
 const WING_KNOCKBACK_LIMIT := 120.0
@@ -29,6 +30,7 @@ const SPIKE_STARTUP := 0.127
 ## while guarding), then she slams the floor (in the air: dives to the floor below first). The
 ## slam comes whether or not the light caught anyone. Waves tuned 2026-10-08.
 const ULTIMATE_LIGHT_TIME := 0.45
+const ULTIMATE_DIVE_TIME := 1.2
 const ULTIMATE_LIGHT_RADIUS := 220.0
 const ULTIMATE_PULL_SPEED := 900.0
 const ULTIMATE_WAVE_DAMAGE := 26.0
@@ -132,7 +134,8 @@ func perform_basic_attack(attack_type: String, direction: Vector2) -> void:
 					_start_attack(0.08, 0.18, Callable(self, "_combo_slash_two"), Vector2i(2, 3), &"attack_chain", Vector2i(2, 3))
 				_:
 					_play_finisher_glint()
-					_start_attack(0.11, 0.26, Callable(self, "_combo_slash_three"), Vector2i(4, 5), &"attack_chain", Vector2i(4, 5))
+					var chained := hitstop_timer > 0.0 and is_instance_valid(last_attack) and last_attack.has_meta("chain_cancel")
+					_start_attack(FINISHER_STARTUP, 0.26, Callable(self, "_combo_slash_three").bind(chained), Vector2i(4, 5), &"attack_chain", Vector2i(4, 5))
 
 func perform_skill_one() -> void:
 	_sword_wave_start()
@@ -233,15 +236,16 @@ func _start_wing_hover() -> void:
 	count_move("wings")
 	_reset_combo()
 	rising_followup_timer = 0.0
-	_begin_attack_lock(WING_HOVER_TIME, WING_HOVER_TIME)
-	_freeze_movement(WING_HOVER_TIME)
+	var startup := GAME_SCALE.tempo(WING_HOVER_TIME)
+	_begin_attack_lock(startup, startup)
+	_freeze_movement(startup)
 	velocity = Vector2.ZERO
 	# Knees tucked, then the dash aim held while she hangs in the air.
-	_play_move_sprite_pose(&"wing_hover", 0, 0, WING_HOVER_TIME)
+	_play_move_sprite_pose(&"wing_hover", 0, 0, startup)
 	_play_dash_hold()
 	_play_wing_spread()
 	var held_facing := facing
-	if not await _wait_action(WING_HOVER_TIME):
+	if not await _wait_action(startup):
 		wing_hovering = false
 		return
 	wing_hovering = false
@@ -277,10 +281,10 @@ func _wing_dash(direction: Vector2) -> void:
 	action_locked_until_land = true
 	air_jumps_left = 0
 	wing_strike_timer = WING_DASH_TIME + 0.05
-	attack_lock_timer = WING_DASH_TIME + 0.18
-	_play_move_sprite_pose(&"dash_strike", 3, 3, 0.3, 2, 5)
+	attack_lock_timer = WING_DASH_TIME + GAME_SCALE.tempo(0.18)
+	_play_move_sprite_pose(&"dash_strike", 3, 3, attack_lock_timer, 2, 5)
 	velocity = direction * 160.0
-	skill_dash_velocity = direction * WING_DASH_SPEED * GAME_SCALE.WORLD
+	skill_dash_velocity = direction * WING_DASH_SPEED
 	skill_dash_timer = WING_DASH_TIME
 	body.rotation = direction.angle()
 	# The dash draws its own streak (frey_k) instead of the generic slash.
@@ -298,6 +302,7 @@ func _wing_dash(direction: Vector2) -> void:
 func _play_wing_spread() -> void:
 	var wings := VFX.spawn(self, "frey_wings", Vector2.ZERO, Vector2(0.5 * facing, 0.5), false, -1, Color.WHITE, true)
 	if wings != null:
+		wings.speed_scale = 1.0 / GAME_SCALE.ACTION_TEMPO
 		return
 	_play_ultimate_charge()
 
@@ -325,13 +330,19 @@ func _combo_slash_two() -> void:
 	# On hit, J3 can start at once and lands inside the hitstun.
 	last_attack.set_meta("chain_cancel", 0.0)
 
-func _combo_slash_three() -> void:
+func _combo_slash_three(chained := false) -> void:
 	velocity.x += facing * 75.0
+	var first := Vector2(18 * facing, -48)
+	var middle := Vector2(70 * facing, -34)
+	var duration := 0.12
+	if chained:
+		# A rising target can clear the slash during the extra wind-up. Start that
+		# far along its first half, keeping the strike time, size and tip unchanged.
+		var extra := attack_startup - FINISHER_STARTUP
+		first = first.lerp(middle, clampf(extra / (duration * 0.5), 0.0, 1.0))
 	_spawn_sweeping_attack(Vector2(52, 42), [
-		Vector2(18 * facing, -48),
-		Vector2(70 * facing, -34),
-		Vector2(118 * facing, -18)
-	], 13, 430, Vector2(facing, -0.18), Color(1.0, 0.62, 0.24, 0.64), 0.12)
+		first, middle, Vector2(118 * facing, -18)
+	], 13, 430, Vector2(facing, -0.18), Color(1.0, 0.62, 0.24, 0.64), duration)
 	_spawn_slash_sparks(3)
 
 ## The sparks and gold glints after J cut 1-3 (pixelfx 2026-11-04), over frey_slash at the same place
@@ -463,14 +474,15 @@ func _rising_cleave() -> void:
 func _spike_start() -> void:
 	rising_followup_timer = 0.0
 	_reset_combo()
-	_begin_attack_lock(SPIKE_STARTUP + 0.165, SPIKE_STARTUP)
-	_play_move_sprite_pose(&"spike_followup", 2, 3, SPIKE_STARTUP + 0.165, -1, -1, SPIKE_STARTUP)
+	var startup := GAME_SCALE.tempo(SPIKE_STARTUP)
+	_begin_attack_lock(startup + GAME_SCALE.tempo(0.165), startup)
+	_play_move_sprite_pose(&"spike_followup", 2, 3, attack_lock_timer, -1, -1, startup)
 	# Open until she lands.
 	action_locked_until_land = true
 	velocity.x += facing * 150.0
 	velocity.y = minf(velocity.y, -110.0 * GAME_SCALE.JUMP_SPEED)
 	_play_attack_windup()
-	if not await _wait_action(SPIKE_STARTUP):
+	if not await _wait_action(startup):
 		return
 	if is_defeated or hitstun_timer > 0.0:
 		return
@@ -522,15 +534,17 @@ func _play_followup_flash() -> void:
 func _ultimate_start() -> void:
 	_reset_combo()
 	var grounded := is_on_floor()
-	var after_light := 0.73 if grounded else 1.45
-	_begin_attack_lock(ULTIMATE_LIGHT_TIME + after_light, ULTIMATE_LIGHT_TIME)
+	var startup := GAME_SCALE.tempo(ULTIMATE_LIGHT_TIME)
+	var after_light := GAME_SCALE.tempo(0.73) if grounded else ULTIMATE_DIVE_TIME + GAME_SCALE.tempo(0.25)
+	_begin_attack_lock(startup + after_light, startup)
 	# On the ground the slam drawing comes with the slam; in the air she holds the charge, then dives.
-	_play_move_sprite_pose(&"descent", -1, -1, ULTIMATE_LIGHT_TIME + after_light, -1, -1, ULTIMATE_LIGHT_TIME if grounded else -1.0)
-	_freeze_movement(ULTIMATE_LIGHT_TIME)
+	_play_move_sprite_pose(&"descent", -1, -1, attack_lock_timer, -1, -1, startup if grounded else -1.0)
+	_freeze_movement(startup)
 	velocity = Vector2.ZERO
 	_play_ultimate_charge()
-	_spread_light()
-	if not await _wait_action(ULTIMATE_LIGHT_TIME):
+	# The extra warning precedes the light. Its active pull still lasts 0.45 s.
+	_spread_light(maxf(0.0, startup - ULTIMATE_LIGHT_TIME))
+	if not await _wait_action(startup):
 		_release_caught()
 		return
 	movement_freeze_timer = 0.0
@@ -543,7 +557,9 @@ func _ultimate_start() -> void:
 		_ultimate_dive()
 
 ## The light: everyone it reaches while it shines is caught and dragged to her until the slam.
-func _spread_light() -> void:
+func _spread_light(delay := 0.0) -> void:
+	if delay > 0.0 and not await _wait_action(delay):
+		return
 	ultimate_caught.clear()
 	ultimate_pulling = true
 	_show_light()
@@ -612,7 +628,7 @@ func _ultimate_dive() -> void:
 	ultimate_diving = true
 	velocity = Vector2.ZERO
 	skill_dash_velocity = Vector2(0.0, 1050.0)
-	skill_dash_timer = 1.2
+	skill_dash_timer = ULTIMATE_DIVE_TIME
 	body.rotation = 0.0
 	body.scale = Vector2(0.78, 1.18)
 	body.color = Color(1.0, 0.88, 0.32)

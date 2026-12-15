@@ -10,9 +10,14 @@ extends RefCounted
 const COMBAT := 1.5
 ## Realm layouts: platform spans, portals, spawns, hazards, blast lines.
 const WORLD := 1.5
-## Run speeds, dash and knockback distances (the realms grow 1.5x, fighters cover them a
-## little slower than before so the fighters do not look like they zip around).
-const MOVE := 1.2
+## D62. Restore MOVE = 1.2, DASH = WORLD and ACTION_TEMPO = 1.0 for the old pace.
+## Running, acceleration, braking and flight.
+const MOVE := 1.08
+## Slower combat dashes cover the same ground. Scale travel time inversely.
+const DASH := WORLD * 0.9
+const DASH_TIME := WORLD / DASH
+## Wind-up and end lag only. Active time, hitstun and cooldowns use game seconds.
+const ACTION_TEMPO := 1.15
 ## Jump heights follow the platform spacing.
 const JUMP_HEIGHT := WORLD
 ## Gravity is a little stronger so the higher jumps do not float (air time x1.12).
@@ -28,6 +33,9 @@ const KNOCKBACK := WORLD
 ## so a chest-high slash stays chest-high while its reach grows by COMBAT, and an upward or
 ## downward attack reaches that much farther up or down.
 const BODY_CENTRE := Vector2(0, -32)
+
+static func tempo(seconds: float) -> float:
+	return seconds * ACTION_TEMPO
 
 static func attack_point(point: Vector2) -> Vector2:
 	return BODY_CENTRE + (point - BODY_CENTRE) * COMBAT

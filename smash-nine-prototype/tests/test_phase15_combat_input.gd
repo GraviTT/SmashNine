@@ -3,6 +3,7 @@ extends SceneTree
 ## assertions work even when several ticks run between rendered frames.
 const CATCHER := preload("res://tests/support/error_catcher.gd")
 const FRAME_WATCHDOG := preload("res://tests/support/frame_watchdog.gd")
+const GAME_SCALE := preload("res://scripts/GameScale.gd")
 const FACTORY := preload("res://scripts/PlayerFactory.gd")
 const REGISTRY := preload("res://characters/CharacterRegistry.gd")
 const ART := preload("res://scripts/ArtSettings.gd")
@@ -20,7 +21,8 @@ var spawned: Array[Script] = []
 
 func _initialize() -> void:
 	OS.add_logger(catcher)
-	FRAME_WATCHDOG.start(self, 90.0, "Phase 1.5 combat and input timed out")
+	# Twelve transformation/chain trials add about 1,300 physics ticks.
+	FRAME_WATCHDOG.start(self, 150.0, "Phase 1.5 combat and input timed out")
 	call_deferred("_run")
 
 func _run() -> void:
@@ -30,6 +32,9 @@ func _run() -> void:
 	await _landings()
 	await _seals_and_stuns()
 	await _keyboard()
+	await _tempo_and_travel()
+	await _brave_chain()
+	await _rising_chain()
 	await _guard_art()
 	await _guard_direction()
 	await _hold_guard()
@@ -126,11 +131,14 @@ func _armor_and_hitstop() -> void:
 	var luna := _fighter("luna")
 	await _frames(5)
 	frey.ultimate()
-	_check(is_equal_approx(frey.ultimate_armor_timer, 0.6) and frey.ultimate_pulling, "Frey's light should be armored")
+	_check(is_equal_approx(frey.ultimate_armor_timer, 0.6) and is_equal_approx(frey.attack_startup, GAME_SCALE.tempo(0.45)),
+		"Descent should telegraph within the original armor window")
 	luna._spawn_star_beam(Vector2.RIGHT)
 	var peak := 0.0
 	for tick in 36:
 		await physics_frame
+		if tick == 8:
+			_check(frey.ultimate_pulling and frey.ultimate_armor_timer > 0.0, "Frey's light should be armored")
 		peak = maxf(peak, frey.hitstun_timer)
 	_check(frey.hp < frey.max_hp and frey.last_hit_absorbed and peak == 0.0, "Laser should deal damage without stun")
 	_check(spawned.count(ATTACK) == 2, "Both shockwaves must spawn under laser fire")
@@ -289,30 +297,174 @@ func _seals_and_stuns() -> void:
 		_check(is_equal_approx(victim.hitstun_timer, seconds), "Forced hit shortened %.1f stun" % seconds)
 
 func _keyboard() -> void:
-	for code in [KEY_W, KEY_UP]:
+	for code: Key in [KEY_W, KEY_UP]:
 		await _fresh()
 		var nova := _fighter("nova", 0, true)
 		await _frames(5)
 		_key(code, true)
-		await physics_frame
-		_check(Input.is_action_pressed("move_up") and not Input.is_action_pressed("jump"), "Up aim also requested jump")
+		_check(Input.is_action_pressed("move_up") and Input.is_action_pressed("jump")
+			and not Input.is_action_pressed("guard"), "W/Up must both jump and aim up")
+		await _frames(3)
+		_check(not nova.is_on_floor() and nova.velocity.y < 0.0, "W/Up must lift the fighter")
 		_tap(KEY_J)
-		_check(nova.is_on_floor() and not nova.current_attack_started_airborne and nova.sprite_action == &"vector_upper"
-			and is_equal_approx(nova.attack_lock_timer, 0.277), "One tick later J must be grounded up J")
+		_check(nova.current_attack_started_airborne and nova.sprite_action == &"vector_upper"
+			and is_equal_approx(nova.attack_lock_timer, GAME_SCALE.tempo(0.087 + 0.17)), "Held W/Up must aim air J up")
 		_key(code, false)
 	await _fresh()
 	var frey := _fighter("frey", 0, true)
 	await _frames(5)
-	_key(KEY_SPACE, true)
-	await _frames(3)
-	_check(not frey.is_on_floor() and frey.velocity.y < 0 and not frey.is_guarding, "Space must jump")
-	_key(KEY_SPACE, false)
-	await _fresh()
-	frey = _fighter("frey", 0, true)
-	await _frames(5)
 	_key(KEY_SHIFT, true)
-	_check(frey.is_guarding and frey.guard_parry_timer > 0.0, "Shift must guard with a fresh parry window")
+	_check(not frey.is_guarding and not Input.is_action_pressed("guard"), "Shift must not guard")
 	_key(KEY_SHIFT, false)
+	_key(KEY_SPACE, true)
+	_check(frey.is_guarding and is_equal_approx(frey.guard_parry_timer, 0.10)
+		and not Input.is_action_pressed("jump"), "Space must guard with a fresh parry window")
+	_key(KEY_SPACE, false)
+	_check(not frey.is_guarding and is_equal_approx(frey.guard_recovery_timer, 0.26), "Space release must end guard")
+
+func _tempo_and_travel() -> void:
+	_check(is_equal_approx(GAME_SCALE.MOVE, 1.08) and is_equal_approx(GAME_SCALE.DASH, 1.35)
+		and is_equal_approx(GAME_SCALE.ACTION_TEMPO, 1.15), "D62 movement and action scales")
+	_check(GAME_SCALE.WORLD == 1.5 and GAME_SCALE.KNOCKBACK == GAME_SCALE.WORLD, "Realm and launch scales")
+	await _fresh()
+	var frey := _fighter("frey")
+	await _frames(5)
+	frey.basic_attack()
+	_check(is_equal_approx(frey.attack_startup, 0.07 * 1.15) and is_equal_approx(frey.attack_lock_timer, 0.23 * 1.15)
+		and is_equal_approx(frey.sprite_pose_times[1], frey.attack_startup), "J1 must scale lock and strike drawing exactly once")
+	await _frames(4)
+	_check(not spawned.has(ATTACK), "J1 hit before its wind-up")
+	await physics_frame
+	_check(spawned.count(ATTACK) == 1 and frey.character_sprite.frame == 1, "J1 strike drawing and hit must coincide")
+	await _frames(10)
+	_check(not frey._can_start_attack(), "Missed J1 must keep its full recovery")
+	await physics_frame
+	_check(frey._can_start_attack() and frey.combo_timer > 0.1, "J2 needs room after a missed J1")
+
+	await _fresh()
+	var xion := _fighter("xion", -600)
+	var rio := _fighter("rio")
+	await _frames(5)
+	xion.facing = 1
+	rio.facing = 1
+	xion.skill_one()
+	rio._pierce_slash()
+	_check(is_equal_approx(xion.skill_dash_velocity.x, 180.0 / 0.35 * 0.9)
+		and is_equal_approx(rio.skill_dash_velocity.x, 1350.0), "Roll and pierce should run 10 percent slower")
+	await _frames(25)
+	_check(absf(xion.position.x + 420.0) < 0.1 and absf(rio.position.x - 150.0) < 0.1,
+		"Fixed dash distances must survive fractional ticks (roll %.2f, pierce %.2f)" % [xion.position.x + 600, rio.position.x])
+
+	await _fresh()
+	var nova := _fighter("nova", 0, false, -500)
+	await _frames(2)
+	nova.ultimate()
+	_check(is_equal_approx(nova.sphere_timer, 3.0) and is_equal_approx(nova.attack_lock_timer, GAME_SCALE.tempo(0.16)),
+		"Nova's initial cast lock must be separate from sphere time")
+	nova.try_ultimate_followup()
+	nova._begin_ultimate_launch(Vector2.RIGHT)
+	await _frames(ceili(nova.ULTIMATE_LAUNCH_DURATION * Engine.physics_ticks_per_second))
+	_check(absf(nova.position.x - 690.0) < 0.1, "Nova must cover the entire launch (%.2f)" % nova.position.x)
+
+	await _fresh()
+	frey = _fighter("frey", 0, false, -12)
+	frey._ultimate_dive()
+	frey.skill_dash_timer = 1.0 / Engine.physics_ticks_per_second
+	await physics_frame
+	_check(frey.is_on_floor() and spawned.count(ATTACK) == 2, "Frey must slam even on the last dive tick")
+
+## Real J presses during Brave form. The damage signal arrives before each new hitstun is applied.
+func _brave_chain_against(id: String, distance: float, hp_fraction: float) -> void:
+	await _fresh()
+	var luna := _fighter("luna", 0, true)
+	await _frames(5)
+	luna.ultimate()
+	await _frames(80)
+	_check(luna.transformed and luna._can_start_attack(), "Brave Luna should be ready after the transformation")
+	var foe := _fighter(id, distance)
+	foe.hp = foe.max_hp * hp_fraction
+	await _frames(5)
+	luna.facing = 1
+	var prior_stun: Array[float] = []
+	foe.damaged.connect(func(_victim: Node, _amount: float, _attacker: Node, _source: String) -> void:
+		prior_stun.append(foe.hitstun_timer))
+	for step in 3:
+		_tap(KEY_J)
+		_check(luna.brave_rush_step == step and luna.character_sprite.frame == step * 2, "Wrong rush step J%d" % (step + 1))
+		if step > 0:
+			var windup_left: float = GAME_SCALE.tempo(luna.BRAVE_RUSH_MIN_TIME) - luna.brave_rush_time
+			_check(is_equal_approx(windup_left, 0.05),
+				"Close J%d vs %s at %.0f px must keep 0.05 s after hitstop (got %.4f)" % [step + 1, id, distance, windup_left])
+		for tick in 20:
+			await physics_frame
+			if prior_stun.size() > step:
+				break
+		_check(prior_stun.size() == step + 1 and luna.character_sprite.frame == step * 2 + 1,
+			"Close J%d must hit on the strike drawing" % (step + 1))
+		if step < 2:
+			_check(luna.attack_lock_timer == 0.0 and luna.hitstop_timer > 0.0 and luna.brave_combo_timer > 0.0,
+				"J%d hit must cancel recovery immediately" % (step + 1))
+	_check(prior_stun.size() == 3 and prior_stun[1] > 0.0 and prior_stun[2] > 0.0
+		and foe.knockback_velocity.y < 0.0, "J2 and J3 must chain inside hitstun and launch vs %s at %.0f px" % [id, distance])
+
+func _brave_chain() -> void:
+	for id: String in ["frey", "luna", "nova", "rio", "yuki", "xion"]:
+		await _brave_chain_against(id, 55.0, 1.0)
+		# Lower HP increases knockback. J2 can push light fighters out of reach during J3's wind-up.
+		await _brave_chain_against(id, 45.0, 0.75)
+
+	await _fresh()
+	var luna := _fighter("luna", 0, true)
+	await _frames(5)
+	luna._enter_transformation()
+	await _frames(15)
+	_tap(KEY_J)
+	_check(is_equal_approx(luna.attack_lock_timer, GAME_SCALE.tempo(0.14 + 0.1)), "Whiff must include the whole approach")
+	await _frames(10)
+	_check(luna.brave_rush_step == -1 and is_equal_approx(luna.attack_lock_timer, GAME_SCALE.tempo(0.1)),
+		"Whiff must keep the full scaled J1 recovery")
+
+	await _frames(10)
+	_tap(KEY_K)
+	_check(is_equal_approx(luna.attack_startup, GAME_SCALE.tempo(0.08))
+		and is_equal_approx(luna.attack_lock_timer, GAME_SCALE.tempo(0.08 + 0.28) + 0.2),
+		"Brave K must keep its travel separate from wind-up and recovery")
+	await _frames(40)
+	_tap(KEY_L)
+	_check(is_equal_approx(luna.attack_lock_timer, GAME_SCALE.tempo(0.1) + 3.0), "Brave L must only scale its wind-up")
+	await _frames(7)
+	_check(is_equal_approx(luna.cyclone_timer, 3.0), "Brave L must spin for three seconds")
+	_tap(KEY_L)
+	_check(luna.cyclone_timer == 0.0 and is_equal_approx(luna.attack_lock_timer, GAME_SCALE.tempo(0.22)),
+		"Brave L must fire on the second press and keep its recovery")
+
+## The fast rising opponent from analysis/lead/combo_probe.gd. Extra wind-up
+## used to let the target clear the swing before a confirmed follow-up hit.
+func _rising_chain() -> void:
+	for id: String in ["frey", "luna"]:
+		await _fresh()
+		var attacker := _fighter(id)
+		await _frames(5)
+		if id == "luna":
+			attacker._enter_transformation()
+			await _frames(30)
+		var foe := _fighter("frey", 45.0)
+		await _frames(5)
+		attacker.facing = 1
+		foe.velocity.y = -600.0
+		await physics_frame
+		var prior_stun: Array[float] = []
+		foe.damaged.connect(func(_victim: Node, _amount: float, _attacker: Node, _source: String) -> void:
+			prior_stun.append(foe.hitstun_timer))
+		for step in 3:
+			attacker.basic_attack()
+			for tick in 24:
+				await physics_frame
+				if prior_stun.size() > step:
+					_check(attacker.character_sprite.frame == step * 2 + 1, "%s J%d hit before its strike drawing" % [id, step + 1])
+					break
+		_check(prior_stun.size() == 3 and prior_stun[1] > 0.0 and prior_stun[2] > 0.0,
+			"%s lost the rising close-range chain" % id)
 
 func _guard(pressed: bool) -> void:
 	var event := InputEventAction.new()

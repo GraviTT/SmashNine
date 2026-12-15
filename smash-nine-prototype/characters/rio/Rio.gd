@@ -18,7 +18,7 @@ const BACKSTAB_COLOR := Color(0.45, 0.82, 1.0, 0.95)
 ## J third hit "관통 베기": a dash through whoever is ahead that ends behind them (150 px at
 ## GameScale.WORLD); a ledge or a wall stops it. The hit throws the target back the way he came.
 const PIERCE_DISTANCE := 100.0
-const PIERCE_TIME := 0.1
+const PIERCE_TIME := 0.1 * GAME_SCALE.DASH_TIME
 const PIERCE_DAMAGE := 9.0
 const PIERCE_KNOCKBACK := 260.0
 ## K "마검 투척": the sword flies 0.4 s at 700 x COMBAT (about 420 px), sticks in the first body
@@ -82,6 +82,8 @@ enum Flurry { NONE, THROWING, WAITING, CUTTING }
 const OVERDRIVE_POSE_STRIKE := 0.28
 ## Plunge start-up before the dive: two drawings at the female row's adopted 8.4 fps (D39; was 0.08).
 const PLUNGE_STARTUP := 0.238
+const PLUNGE_SPEED := 820.0 * GAME_SCALE.DASH
+const PLUNGE_TIME := 0.22 * GAME_SCALE.DASH_TIME
 const OVERDRIVE_RADIUS := 58.0
 ## Extra air jump (sprite audit D40 B8, CODEX-VFX-01 candidate a, user 2026-10-29): a mana step
 ## plate breaks under his soles, brighter on the last jump. Rise from the feet line to the soles
@@ -411,12 +413,13 @@ func _ground_ahead(distance: float) -> float:
 		return distance
 	var space := get_world_2d().direct_space_state
 	var reach := 0.0
-	while reach + 12.0 <= distance:
-		var from := Vector2(global_position.x + facing * (reach + 12.0), global_position.y - 8.0)
+	while reach < distance:
+		var next := minf(reach + 12.0, distance)
+		var from := Vector2(global_position.x + facing * next, global_position.y - 8.0)
 		var query := PhysicsRayQueryParameters2D.create(from, from + Vector2(0, 40.0), WORLD_LAYER)
 		if space.intersect_ray(query).is_empty():
 			break
-		reach += 12.0
+		reach = next
 	return reach
 
 func _rising_slash(airborne: bool) -> void:
@@ -446,18 +449,19 @@ func _air_slash() -> void:
 
 ## Air down: a diagonal plunge. Locked until landing, so a whiff is punishable.
 func _plunge_start() -> void:
-	_begin_attack_lock(PLUNGE_STARTUP + 0.42, PLUNGE_STARTUP)
-	_play_move_sprite_pose(&"plunge", -1, -1, PLUNGE_STARTUP + 0.42, -1, -1, PLUNGE_STARTUP)
+	var startup := GAME_SCALE.tempo(PLUNGE_STARTUP)
+	_begin_attack_lock(startup + PLUNGE_TIME + GAME_SCALE.tempo(0.2), startup)
+	_play_move_sprite_pose(&"plunge", -1, -1, attack_lock_timer, -1, -1, startup)
 	action_locked_until_land = true
 	velocity = Vector2(facing * 60.0, -80.0 * GAME_SCALE.JUMP_SPEED)
 	_play_attack_windup()
-	if not await _wait_action(PLUNGE_STARTUP):
+	if not await _wait_action(startup):
 		return
 	if is_defeated or hitstun_timer > 0.0:
 		return
 	var dive := Vector2(0.45 * facing, 1.0).normalized()
-	skill_dash_velocity = dive * 820.0 * GAME_SCALE.WORLD
-	skill_dash_timer = 0.22
+	skill_dash_velocity = dive * PLUNGE_SPEED
+	skill_dash_timer = PLUNGE_TIME
 	_spawn_sweeping_attack(Vector2(38, 50), [
 		Vector2(0, -30),
 		Vector2(0, -30) + dive * 90.0,
@@ -553,8 +557,8 @@ func _sword_blink() -> void:
 	skill_dash_timer = 0.0
 	_end_skill_dash()
 	velocity = Vector2.ZERO
-	_begin_attack_lock(BLINK_RECOVERY)
-	_play_move_sprite_pose(&"dimension_slash", -1, -1, BLINK_RECOVERY, 3, 5)
+	_begin_attack_lock(GAME_SCALE.tempo(BLINK_RECOVERY))
+	_play_move_sprite_pose(&"dimension_slash", -1, -1, attack_lock_timer, 3, 5)
 	_spawn_sweeping_attack(Vector2(56, 44), [
 		Vector2(10 * facing, -44),
 		Vector2(50 * facing, -34),
@@ -594,7 +598,7 @@ func _counter_start() -> void:
 	counter_timer = 0.0
 	_show_stance(false)
 	movement_freeze_timer = 0.0
-	attack_lock_timer = COUNTER_WHIFF_RECOVERY
+	attack_lock_timer = GAME_SCALE.tempo(COUNTER_WHIFF_RECOVERY)
 
 ## Vanishes, then appears behind the attacker and cuts (an attacker out of reach: he only dodged).
 func _shadow_counter(attacker: Node) -> void:
@@ -613,14 +617,14 @@ func _shadow_counter(attacker: Node) -> void:
 	# a freed object is a script error.
 	var foe: Node2D = attacker as Node2D if is_instance_valid(attacker) else null
 	if not _can_reach(foe, COUNTER_REACH):
-		attack_lock_timer = 0.1
+		attack_lock_timer = GAME_SCALE.tempo(0.1)
 		return
 	_blink_to(_behind(foe), true)
 	_face(foe)
 	velocity = Vector2.ZERO
-	attack_lock_timer = 0.2
+	attack_lock_timer = GAME_SCALE.tempo(0.2)
 	current_attack_started_airborne = not is_on_floor()
-	_play_move_sprite_pose(&"dimension_slash", -1, -1, 0.2, 3, 5)
+	_play_move_sprite_pose(&"dimension_slash", -1, -1, attack_lock_timer, 3, 5)
 	_spawn_sweeping_attack(Vector2(56, 48), [
 		Vector2(10 * facing, -46),
 		Vector2(50 * facing, -34),
@@ -690,9 +694,9 @@ func _decoy_cast() -> void:
 	velocity = Vector2.ZERO
 	skill_dash_timer = 0.0
 	_end_skill_dash()
-	_begin_attack_lock(DECOY_RECOVERY)
+	_begin_attack_lock(GAME_SCALE.tempo(DECOY_RECOVERY))
 	var step: Array = _kit_pose(&"decoy_step", Vector2i(2, 5), &"dimension_slash", Vector2i(4, 5))
-	_play_move_sprite_pose(step[0], -1, -1, DECOY_RECOVERY, step[1].x, step[1].y)
+	_play_move_sprite_pose(step[0], -1, -1, attack_lock_timer, step[1].x, step[1].y)
 	_play_blink_trail(start, global_position)
 
 ## The held direction, else straight back.
@@ -713,7 +717,7 @@ func _decoy_swap() -> void:
 	knockback_velocity = Vector2.ZERO
 	skill_dash_timer = 0.0
 	_end_skill_dash()
-	_begin_attack_lock(maxf(attack_lock_timer, 0.08))
+	_begin_attack_lock(maxf(attack_lock_timer, GAME_SCALE.tempo(0.08)))
 	_play_blink_trail(mine, global_position)
 
 ## A foe hit the decoy (RioDecoy): it bursts and knocks whoever stands at it up.
@@ -752,7 +756,9 @@ func _clear_decoy() -> void:
 func _flurry_start() -> void:
 	_reset_combo()
 	_clear_flurry()
-	_begin_attack_lock(0.3)
+	# The first sword flies immediately. Only the lag after the sixth is recovery.
+	var volley_time := (FLURRY_SWORDS - 1) * FLURRY_FIRE_GAP
+	_begin_attack_lock(volley_time + GAME_SCALE.tempo(0.05))
 	# The cast pose plays at the row's adopted speed (D39): the strike drawing at OVERDRIVE_POSE_STRIKE.
 	_play_move_sprite_pose(&"infinity_overdrive", -1, -1, OVERDRIVE_POSE_STRIKE + 0.121, -1, -1, OVERDRIVE_POSE_STRIKE)
 	_play_attack_windup()
@@ -846,7 +852,7 @@ func _start_flurry() -> void:
 		else:
 			sword.expire()
 	flurry_swords.clear()
-	_begin_attack_lock(FLURRY_GAP * cuts.size() + 0.2)
+	_begin_attack_lock(FLURRY_GAP * cuts.size() + GAME_SCALE.tempo(0.2))
 	for index in cuts.size():
 		var sword := cuts[index]
 		if not is_instance_valid(sword) or not sword.has_target():
@@ -885,7 +891,7 @@ func _end_flurry(start: Vector2) -> void:
 	knockback_velocity = Vector2.ZERO
 	movement_freeze_timer = 0.0
 	flurry_phase = Flurry.NONE
-	attack_lock_timer = 0.15
+	attack_lock_timer = GAME_SCALE.tempo(0.15)
 	if from.distance_to(start) > 1.0:
 		_play_blink_trail(from, start)
 

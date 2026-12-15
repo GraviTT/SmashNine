@@ -220,8 +220,8 @@ const BUSH_NOTICE_RANGE := 140.0 * GAME_SCALE.WORLD
 # or opened Frey's wings: in a battle royale seven of eight fighters are bots, so a move no bot
 # uses is a move nobody meets. Distances are px before GameScale.COMBAT unless a line says WORLD.
 
-## Frey's wings (D44): in the air with her air jump left she hovers 0.3 s, then dash-slashes along
-## one of eight ways. The slash lands 60-240 px out in every way and the dash carries her 133 px
+## Frey's wings (D44): in the air with her air jump left she hovers, then dash-slashes along
+## one of eight ways. The slash lands 60-240 px out. Check the floor at her actual dash endpoint
 ## (tests/analysis/lead/wing_reach_probe.gd). After it she cannot act until she lands, so only
 ## with floor under where the dash ends. One roll per airtime, a pause between uses, and at mid
 ## range a jump taken for it ("wing_in").
@@ -229,7 +229,6 @@ const WING_STRIKE_MIN := 47.0
 const WING_STRIKE_MAX := 150.0
 ## The target may be this far off the dash's line.
 const WING_LINE_MISS := 23.0
-const WING_DASH_TRAVEL := 89.0 * GAME_SCALE.WORLD
 const WING_LANDING_DEPTH := 300.0 * GAME_SCALE.WORLD
 ## Not in the first moments off the floor (a hover at ankle height reads as a ground move).
 const WING_AIR_TIME_MIN := 0.12
@@ -1979,7 +1978,7 @@ func _wing_way(player) -> Vector2:
 	var way := Vector2.from_angle(snappedf(to_target.angle(), PI / 4.0))
 	if absf(way.cross(to_target)) > WING_LINE_MISS * GAME_SCALE.COMBAT:
 		return Vector2.ZERO
-	var end: Vector2 = player.global_position + way * WING_DASH_TRAVEL
+	var end: Vector2 = player.global_position + way * player.WING_DASH_SPEED * player.WING_DASH_TIME
 	if not _ray_hits_world(player, end + Vector2(0.0, -40.0), end + Vector2(0.0, WING_LANDING_DEPTH)):
 		return Vector2.ZERO
 	return way

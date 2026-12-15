@@ -11,10 +11,9 @@ Design decisions and their reasons: `../design/DECISIONS.md`. Milestones: `../de
 | Key | Action |
 |---|---|
 | A / D | move |
-| W / Up | aim up |
-| Space | jump or air jump |
+| W / Up | jump or air jump and aim up |
 | S, S | drop through a thin platform |
-| Shift | hold to guard, press just before a hit to parry |
+| Space | hold to guard, press just before a hit to parry |
 | J | basic attack (direction keys change it) |
 | K / L / U | skills (U for fighters with a third skill) |
 | I | ultimate (30 s cooldown) |

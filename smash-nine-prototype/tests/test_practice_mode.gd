@@ -569,15 +569,15 @@ func _test_cards() -> bool:
 	_check(is_equal_approx(Engine.time_scale, SPEED.factor), "Time should run again after the list")
 	# The card really works: a jump, the guard key in the air, a dash.
 	await _frames(10)
-	_key(KEY_SPACE, true)
+	_key(KEY_W, true)
 	await _frames(3)
-	_key(KEY_SPACE, false)
+	_key(KEY_W, false)
 	for frame in 40:
 		await physics_frame
 		if not hero.is_on_floor() and hero.velocity.y > -200.0:
 			break
 	var x_before: float = hero.global_position.x
-	await _tap(KEY_SHIFT)
+	await _tap(KEY_SPACE)
 	await _frames(8)
 	_check(int(hero.move_counts.get("air_dash", 0)) == 1 and absf(hero.global_position.x - x_before) > 40.0, "The Air Dash taken in practice should dash at the guard key (%d, %.0f px)" % [int(hero.move_counts.get("air_dash", 0)), absf(hero.global_position.x - x_before)])
 	# Growth for three cards only: five more cards, three picks' growth.
