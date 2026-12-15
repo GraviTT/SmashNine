@@ -1,0 +1,1372 @@
+{
+  "schema": 1,
+  "date": "2026-12-15",
+  "unit": "skm-hold",
+  "scope": "후보 전용. 게임 미연결.",
+  "settings": {
+    "grid": [
+      3,
+      2
+    ],
+    "source_cell": 512,
+    "bg": "#00ff00",
+    "resample": "lanczos",
+    "sharpen": 60,
+    "despill": "auto",
+    "palette": "none",
+    "ground_all": true,
+    "frame_by_frame_scale": false,
+    "part_compositing": false,
+    "methods": "tools/sprite_pipeline/normalize.py, head_scale.py, reports/codex-skm-04/face_check.py 4배 표식. 수동 외곽 상자는 정수 픽셀 근삿값이다. 얼굴이 반대 방향이면 비교용으로만 좌우를 맞췄다."
+  },
+  "generations": {
+    "frey": 2,
+    "luna_brave": 3
+  },
+  "rows": {
+    "whirl_spin": {
+      "summary": {
+        "frames": 6,
+        "fps": 14,
+        "loop": false,
+        "factor": 0.3799,
+        "head_scale_median": 0.98,
+        "raw_head_scale_used": 4,
+        "visible_frames": [
+          1,
+          3,
+          4,
+          5,
+          6
+        ],
+        "head_direction_matched_range": [
+          0.96,
+          1.0
+        ],
+        "comparable_face_frames": [
+          1,
+          3,
+          4,
+          5,
+          6
+        ],
+        "verified_face_width_ratio_range": [
+          1.0,
+          1.0
+        ],
+        "comparable_eye_ratio_range": [
+          0.964,
+          1.029
+        ],
+        "all_front_and_oblique_eye_ratio_range": [
+          0.964,
+          1.029
+        ],
+        "all_eye_ratios_in_096_104": true,
+        "detail_range": [
+          93.36,
+          106.97
+        ],
+        "mean_detail_percent": 102.64,
+        "min_detail_percent": 95.57,
+        "margin_min_px": 16,
+        "border_px": 0,
+        "spill_px": 0,
+        "alpha_values": [
+          0,
+          255
+        ],
+        "feet_y_all": 152,
+        "visible_head_scale_in_096_104": true,
+        "sword_tip_3_xy": [
+          175,
+          [
+            100,
+            101
+          ]
+        ],
+        "sword_tip_4_xy": [
+          149,
+          [
+            125
+          ]
+        ],
+        "note": "대기 그림에 맞춰 금색 네 갈래 별을 보존하고 망토 천만 로열 블루로 바꿨다. 머리 중앙값은 뒷모습인 2번과 일치도 0.558인 3번을 제외한 네 장으로 구했다. 3번은 4배 확대판과 눈 위치로 별도 확인했다."
+      },
+      "sheet": "art/bakeoff/frey/frey-whirl_spin-v1.png",
+      "sha256": "6b3d2cf5457371b6d225a75124b3fb524aaa1d972ac8b270696329e7fadbf607",
+      "metadata": "art/bakeoff/frey/frey-whirl_spin-v1.json",
+      "board": {
+        "file": "reports/codex-skm-hold-2026-12-15/frey-whirl_spin-4x.png",
+        "size": [
+          2868,
+          1623
+        ],
+        "scale": 4,
+        "panels": [
+          "anchor",
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          "anchor"
+        ],
+        "full_sprite_panels_pixel_verified": 8
+      },
+      "local_apng": {
+        "path": "art/raw/skm-hold-2026-12-15/frey-whirl_spin-14fps.png",
+        "decoded_exactly": true,
+        "frame_time_fraction_s": [
+          1,
+          14
+        ],
+        "play_count": 1
+      },
+      "anchor": {
+        "path": "art/bakeoff/frey/frey-idle-v2.png",
+        "frame_zero_based": 0,
+        "detail": 97.69,
+        "visual_head_box_xyxy_exclusive": [
+          53,
+          22,
+          94,
+          60
+        ],
+        "landmarks": [
+          {
+            "x": 79.385,
+            "y": 51.434,
+            "score": 1
+          },
+          {
+            "x": 85.722,
+            "y": 51.054,
+            "score": 1
+          },
+          {
+            "x": 68,
+            "y": 53,
+            "score": 1
+          },
+          {
+            "x": 85.5,
+            "y": 53,
+            "score": 1
+          }
+        ],
+        "eye_px": 6.348383179991568,
+        "face_width_px": 17.5
+      },
+      "normalization": {
+        "take": 2,
+        "raw": "art/raw/skm-hold-2026-12-15/frey-blue/f2-blue.png",
+        "raw_sha256": "6a503ee43020244abe9489843c55c453b4e256f5fb960a5083fc3f80d8b34495",
+        "factor": 0.3799,
+        "source_alpha_bboxes": [
+          [
+            92,
+            134,
+            353,
+            388
+          ],
+          [
+            99,
+            134,
+            433,
+            388
+          ],
+          [
+            54,
+            135,
+            466,
+            388
+          ],
+          [
+            96,
+            129,
+            399,
+            386
+          ],
+          [
+            100,
+            126,
+            350,
+            386
+          ],
+          [
+            106,
+            127,
+            349,
+            386
+          ]
+        ],
+        "source_x_reference": [
+          256,
+          256,
+          256,
+          256,
+          256,
+          256
+        ],
+        "x_registration": "512px 칸 중앙을 x=96에 고정",
+        "cell": 192,
+        "feet": 152,
+        "one_factor": true,
+        "full_row_pixels_reproduced": true,
+        "original_raw": "art/raw/skm-hold-2026-12-15/f2.png",
+        "original_raw_sha256": "c67dbdeedada4e851a7b39778419d9e055b054d0c468835636fe182ff921bf9e",
+        "postprocess": "같은 배율로 정리한 뒤 망토 천에서만 대기 명암에 맞춰 색을 보정했다. 나머지 RGBA는 원래 후보와 동일하다.",
+        "replay_script": "art/raw/skm-hold-2026-12-15/frey_cape.py"
+      },
+      "frames": [
+        {
+          "frame": 1,
+          "bbox_xyxy_exclusive": [
+            34,
+            57,
+            133,
+            153
+          ],
+          "feet_y": 152,
+          "foot_x_intervals_inclusive": [
+            [
+              66,
+              78
+            ]
+          ],
+          "margin": {
+            "left": 34,
+            "top": 57,
+            "right": 59,
+            "bottom": 39,
+            "minimum": 34,
+            "has_4px_margin": true
+          },
+          "alpha_values": [
+            0,
+            255
+          ],
+          "border_px": 0,
+          "spill_px": 0,
+          "interior_detail": 106.97,
+          "detail_percent": 109.499,
+          "raw_head_scale_py": {
+            "scale": 1.0,
+            "score": 0.723
+          },
+          "visual_head_box_xyxy_exclusive": [
+            84,
+            57,
+            120,
+            97
+          ],
+          "head_direction_matched": {
+            "scale": 1.0,
+            "score": 0.723,
+            "mirrored_measurement_only": false
+          },
+          "proposed_4x_face": {
+            "frame": 1,
+            "landmarks": [
+              {
+                "x": 109.639,
+                "y": 87.963,
+                "score": 0.854
+              },
+              {
+                "x": 115.725,
+                "y": 87.102,
+                "score": 0.913
+              },
+              {
+                "x": 98.0,
+                "y": 90.0,
+                "score": 0.868
+              },
+              {
+                "x": 115.5,
+                "y": 90.0,
+                "score": 0.794
+              }
+            ],
+            "eye_distance": 6.147,
+            "face_width": 17.5,
+            "eye_ratio": 0.968,
+            "face_width_ratio": 1.0,
+            "head_alignment": [
+              1.0,
+              89,
+              69,
+              0.723
+            ]
+          },
+          "same_yaw_as_anchor_after_mirroring": true,
+          "face_width_verified": true
+        },
+        {
+          "frame": 2,
+          "bbox_xyxy_exclusive": [
+            36,
+            57,
+            163,
+            153
+          ],
+          "feet_y": 152,
+          "foot_x_intervals_inclusive": [
+            [
+              61,
+              71
+            ],
+            [
+              117,
+              129
+            ]
+          ],
+          "margin": {
+            "left": 36,
+            "top": 57,
+            "right": 29,
+            "bottom": 39,
+            "minimum": 29,
+            "has_4px_margin": true
+          },
+          "alpha_values": [
+            0,
+            255
+          ],
+          "border_px": 0,
+          "spill_px": 0,
+          "interior_detail": 93.36,
+          "detail_percent": 95.568,
+          "raw_head_scale_py": {
+            "scale": 0.62,
+            "score": 0.263
+          },
+          "visual_head_box_xyxy_exclusive": [
+            82,
+            57,
+            116,
+            88
+          ],
+          "face_exclusion": "후면"
+        },
+        {
+          "frame": 3,
+          "bbox_xyxy_exclusive": [
+            19,
+            57,
+            176,
+            153
+          ],
+          "feet_y": 152,
+          "foot_x_intervals_inclusive": [
+            [
+              37,
+              48
+            ],
+            [
+              99,
+              108
+            ]
+          ],
+          "margin": {
+            "left": 19,
+            "top": 57,
+            "right": 16,
+            "bottom": 39,
+            "minimum": 16,
+            "has_4px_margin": true
+          },
+          "alpha_values": [
+            0,
+            255
+          ],
+          "border_px": 0,
+          "spill_px": 0,
+          "interior_detail": 94.68,
+          "detail_percent": 96.919,
+          "raw_head_scale_py": {
+            "scale": 0.96,
+            "score": 0.558
+          },
+          "visual_head_box_xyxy_exclusive": [
+            84,
+            57,
+            122,
+            97
+          ],
+          "head_direction_matched": {
+            "scale": 0.96,
+            "score": 0.558,
+            "mirrored_measurement_only": false
+          },
+          "proposed_4x_face": {
+            "frame": 3,
+            "landmarks": [
+              {
+                "x": 108.471,
+                "y": 87.887,
+                "score": 0.891
+              },
+              {
+                "x": 114.706,
+                "y": 88.065,
+                "score": 0.943
+              },
+              {
+                "x": 97.0,
+                "y": 89.0,
+                "score": 0.794
+              },
+              {
+                "x": 114.5,
+                "y": 90.0,
+                "score": 0.802
+              }
+            ],
+            "eye_distance": 6.238,
+            "face_width": 17.5,
+            "eye_ratio": 0.983,
+            "face_width_ratio": 1.0,
+            "head_alignment": [
+              0.98,
+              89,
+              69,
+              0.566
+            ]
+          },
+          "same_yaw_as_anchor_after_mirroring": true,
+          "face_width_verified": true
+        },
+        {
+          "frame": 4,
+          "bbox_xyxy_exclusive": [
+            35,
+            55,
+            150,
+            153
+          ],
+          "feet_y": 152,
+          "foot_x_intervals_inclusive": [
+            [
+              63,
+              74
+            ]
+          ],
+          "margin": {
+            "left": 35,
+            "top": 55,
+            "right": 42,
+            "bottom": 39,
+            "minimum": 35,
+            "has_4px_margin": true
+          },
+          "alpha_values": [
+            0,
+            255
+          ],
+          "border_px": 0,
+          "spill_px": 0,
+          "interior_detail": 96.94,
+          "detail_percent": 99.232,
+          "raw_head_scale_py": {
+            "scale": 0.96,
+            "score": 0.774
+          },
+          "visual_head_box_xyxy_exclusive": [
+            82,
+            55,
+            120,
+            93
+          ],
+          "head_direction_matched": {
+            "scale": 0.96,
+            "score": 0.774,
+            "mirrored_measurement_only": false
+          },
+          "proposed_4x_face": {
+            "frame": 4,
+            "landmarks": [
+              {
+                "x": 107.086,
+                "y": 83.417,
+                "score": 0.922
+              },
+              {
+                "x": 113.613,
+                "y": 83.084,
+                "score": 0.924
+              },
+              {
+                "x": 96.0,
+                "y": 85.0,
+                "score": 0.83
+              },
+              {
+                "x": 113.5,
+                "y": 86.0,
+                "score": 0.779
+              }
+            ],
+            "eye_distance": 6.535,
+            "face_width": 17.5,
+            "eye_ratio": 1.029,
+            "face_width_ratio": 1.0,
+            "head_alignment": [
+              0.96,
+              87,
+              65,
+              0.776
+            ]
+          },
+          "same_yaw_as_anchor_after_mirroring": true,
+          "face_width_verified": true
+        },
+        {
+          "frame": 5,
+          "bbox_xyxy_exclusive": [
+            37,
+            54,
+            132,
+            153
+          ],
+          "feet_y": 152,
+          "foot_x_intervals_inclusive": [
+            [
+              65,
+              77
+            ],
+            [
+              108,
+              116
+            ]
+          ],
+          "margin": {
+            "left": 37,
+            "top": 54,
+            "right": 60,
+            "bottom": 39,
+            "minimum": 37,
+            "has_4px_margin": true
+          },
+          "alpha_values": [
+            0,
+            255
+          ],
+          "border_px": 0,
+          "spill_px": 0,
+          "interior_detail": 103.34,
+          "detail_percent": 105.784,
+          "raw_head_scale_py": {
+            "scale": 1.0,
+            "score": 0.676
+          },
+          "visual_head_box_xyxy_exclusive": [
+            80,
+            54,
+            118,
+            94
+          ],
+          "head_direction_matched": {
+            "scale": 1.0,
+            "score": 0.676,
+            "mirrored_measurement_only": false
+          },
+          "proposed_4x_face": {
+            "frame": 5,
+            "landmarks": [
+              {
+                "x": 105.362,
+                "y": 83.48,
+                "score": 0.952
+              },
+              {
+                "x": 111.729,
+                "y": 83.113,
+                "score": 0.973
+              },
+              {
+                "x": 94.0,
+                "y": 85.0,
+                "score": 0.873
+              },
+              {
+                "x": 111.5,
+                "y": 84.0,
+                "score": 0.829
+              }
+            ],
+            "eye_distance": 6.378,
+            "face_width": 17.5,
+            "eye_ratio": 1.005,
+            "face_width_ratio": 1.0,
+            "head_alignment": [
+              1.0,
+              85,
+              64,
+              0.676
+            ]
+          },
+          "same_yaw_as_anchor_after_mirroring": true,
+          "face_width_verified": true
+        },
+        {
+          "frame": 6,
+          "bbox_xyxy_exclusive": [
+            39,
+            55,
+            131,
+            153
+          ],
+          "feet_y": 152,
+          "foot_x_intervals_inclusive": [
+            [
+              65,
+              77
+            ],
+            [
+              101,
+              104
+            ],
+            [
+              107,
+              116
+            ]
+          ],
+          "margin": {
+            "left": 39,
+            "top": 55,
+            "right": 61,
+            "bottom": 39,
+            "minimum": 39,
+            "has_4px_margin": true
+          },
+          "alpha_values": [
+            0,
+            255
+          ],
+          "border_px": 0,
+          "spill_px": 0,
+          "interior_detail": 106.35,
+          "detail_percent": 108.865,
+          "raw_head_scale_py": {
+            "scale": 0.96,
+            "score": 0.774
+          },
+          "visual_head_box_xyxy_exclusive": [
+            81,
+            55,
+            118,
+            94
+          ],
+          "head_direction_matched": {
+            "scale": 0.96,
+            "score": 0.774,
+            "mirrored_measurement_only": false
+          },
+          "proposed_4x_face": {
+            "frame": 6,
+            "landmarks": [
+              {
+                "x": 104.707,
+                "y": 84.025,
+                "score": 0.887
+              },
+              {
+                "x": 110.826,
+                "y": 84.14,
+                "score": 0.899
+              },
+              {
+                "x": 93.0,
+                "y": 85.0,
+                "score": 0.851
+              },
+              {
+                "x": 110.5,
+                "y": 86.0,
+                "score": 0.852
+              }
+            ],
+            "eye_distance": 6.12,
+            "face_width": 17.5,
+            "eye_ratio": 0.964,
+            "face_width_ratio": 1.0,
+            "head_alignment": [
+              0.96,
+              85,
+              65,
+              0.781
+            ]
+          },
+          "same_yaw_as_anchor_after_mirroring": true,
+          "face_width_verified": true
+        }
+      ],
+      "cape_color_check": {
+        "method": "두 번째 원화의 망토를 프레임별로 구분해 대기 1번의 명암 분포에 맞춰 연속 보간했다. 금색 별과 장비를 제외하고 축소 후에도 같은 영역만 적용했다.",
+        "original_sheet_sha256": "353aacb0c91bc23f089cb2574deb7469111113e82df11a446601654e1a8931f4",
+        "anchor_sha256": "d341b2ea7326c05f56cc3e9ded6e6e1e930fdd3526c06381b03134a3daa1c034",
+        "mask": "art/raw/skm-hold-2026-12-15/frey-blue/cloth.png",
+        "reference_region": "대기 1번의 불투명한 x < 57, y > 65 중 B > R + 12, B > G + 6인 픽셀",
+        "reference_srgb": {
+          "navy": "#121E35",
+          "royal_blue": "#295292",
+          "sky_blue": "#5893DB",
+          "gold_star": "#FFD657"
+        },
+        "color_measure": "sRGB에서 HSV 색상각과 Y′ = 0.2126R + 0.7152G + 0.0722B를 구한 뒤 픽셀별 산술 평균을 비교했다. Y′ 범위는 0~255다.",
+        "idle": {
+          "pixels": 773,
+          "mean_hue_deg": 218.37,
+          "mean_y_prime": 75.178,
+          "median_y_prime": 69.82,
+          "mean_rgb": [
+            43.27,
+            78.63,
+            134.95
+          ],
+          "y_prime_p05_p95": [
+            20.98,
+            138.17
+          ]
+        },
+        "whirl_spin": {
+          "pixels": 6583,
+          "mean_hue_deg": 218.358,
+          "mean_y_prime": 75.521,
+          "median_y_prime": 69.963,
+          "mean_rgb": [
+            42.76,
+            79.1,
+            136.57
+          ],
+          "y_prime_p05_p95": [
+            20.96,
+            139.3
+          ]
+        },
+        "mean_hue_difference_deg": 0.012,
+        "mean_y_prime_difference": 0.343,
+        "changed_fabric_px_by_frame": [
+          877,
+          1201,
+          1477,
+          1196,
+          928,
+          904
+        ],
+        "changed_fabric_px": 6583,
+        "raw_changed_px_by_frame": [
+          6430,
+          8616,
+          10469,
+          8511,
+          6737,
+          6795
+        ],
+        "gold_star_px_verified_by_frame": [
+          30,
+          38,
+          42,
+          39,
+          35,
+          34
+        ],
+        "gold_star_changed_px": 0,
+        "outside_fabric_changed_px": 0,
+        "alpha_changed_px": 0,
+        "red_test": "변경한 천 전부에서 B > max(R,G). 별과 장비를 제외한 천 윤곽 안에서 R > B + 7, R > G + 20, G < 0.32R, G ≤ B + 12인 픽셀도 별도 집계했다.",
+        "remaining_red_px": 0,
+        "all_fabric_blue_dominant": true,
+        "passed": true
+      }
+    },
+    "brave_cyclone": {
+      "summary": {
+        "frames": 6,
+        "fps": 20,
+        "loop": true,
+        "factor": 0.2894,
+        "head_scale_median": 0.96,
+        "raw_head_scale_used": 3,
+        "visible_frames": [
+          1,
+          2,
+          6
+        ],
+        "head_direction_matched_range": [
+          0.96,
+          0.96
+        ],
+        "comparable_face_frames": [
+          2,
+          6
+        ],
+        "verified_face_width_ratio_range": [
+          1.0,
+          1.0
+        ],
+        "comparable_eye_ratio_range": [
+          0.991,
+          1.019
+        ],
+        "all_front_and_oblique_eye_ratio_range": [
+          0.991,
+          1.132
+        ],
+        "all_eye_ratios_in_096_104": false,
+        "detail_range": [
+          98.77,
+          120.29
+        ],
+        "mean_detail_percent": 103.13,
+        "min_detail_percent": 92.27,
+        "margin_min_px": 37,
+        "border_px": 0,
+        "spill_px": 0,
+        "alpha_values": [
+          0,
+          255
+        ],
+        "feet_y_all": 152,
+        "visible_head_scale_in_096_104": true,
+        "max_support_shift_px": 0.5,
+        "support_shift_6_to_1_px": 0.0,
+        "note": "1번은 정면이다. 폭 제안 1.000은 한쪽 표식이 눈에 걸려 미확정이며, 눈 간격은 1.132로 범위를 넘는다. 6번은 검사용 사본만 좌우 반전해 측정했다. 3·4·5번은 얼굴 대신 머리 외곽을 비교했다."
+      },
+      "sheet": "art/bakeoff/luna/luna_brave-brave_cyclone-v1.png",
+      "sha256": "3a0f90aebf613cef809b503074fe1611b0b1ec47dc321a3b316770e5bbb6241f",
+      "metadata": "art/bakeoff/luna/luna_brave-brave_cyclone-v1.json",
+      "board": {
+        "file": "reports/codex-skm-hold-2026-12-15/luna_brave-brave_cyclone-4x.png",
+        "size": [
+          2228,
+          1519
+        ],
+        "scale": 4,
+        "panels": [
+          "anchor",
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          1
+        ],
+        "full_sprite_panels_pixel_verified": 8
+      },
+      "local_apng": {
+        "path": "art/raw/skm-hold-2026-12-15/luna_brave-brave_cyclone-20fps.png",
+        "decoded_exactly": true,
+        "frame_time_fraction_s": [
+          1,
+          20
+        ],
+        "play_count": 0
+      },
+      "anchor": {
+        "path": "art/bakeoff/luna/luna_brave-idle-v4.png",
+        "frame_zero_based": 0,
+        "detail": 107.04,
+        "visual_head_box_xyxy_exclusive": [
+          61,
+          44,
+          96,
+          73
+        ],
+        "landmarks": [
+          {
+            "x": 79.332,
+            "y": 65.048,
+            "score": 1
+          },
+          {
+            "x": 86.808,
+            "y": 63.732,
+            "score": 1
+          },
+          {
+            "x": 73,
+            "y": 65.5,
+            "score": 1
+          },
+          {
+            "x": 87,
+            "y": 65.5,
+            "score": 1
+          }
+        ],
+        "eye_px": 7.59094407830806,
+        "face_width_px": 14
+      },
+      "normalization": {
+        "take": 2,
+        "raw": "art/raw/skm-hold-2026-12-15/l2.png",
+        "raw_sha256": "9d5d26f382169fd31d9843f75674bfa92ec7bc00e71d364bed84da5e31f50a1f",
+        "factor": 0.2894,
+        "source_alpha_bboxes": [
+          [
+            78,
+            148,
+            374,
+            434
+          ],
+          [
+            74,
+            147,
+            362,
+            434
+          ],
+          [
+            130,
+            147,
+            330,
+            434
+          ],
+          [
+            142,
+            147,
+            442,
+            432
+          ],
+          [
+            176,
+            148,
+            438,
+            432
+          ],
+          [
+            136,
+            142,
+            368,
+            432
+          ]
+        ],
+        "source_x_reference": [
+          275.0,
+          273.0,
+          265.0,
+          250.0,
+          237.5,
+          226.5
+        ],
+        "x_registration": "원화 발끝 4줄의 중심 중앙값. 축소 전 양쪽 투명 여백 5px씩 유지. 축소 뒤 접지 구간 중심을 x=96에 가장 가까운 정수 이동으로 정렬",
+        "cell": 192,
+        "feet": 152,
+        "one_factor": true,
+        "full_row_pixels_reproduced": true
+      },
+      "frames": [
+        {
+          "frame": 1,
+          "bbox_xyxy_exclusive": [
+            38,
+            70,
+            125,
+            153
+          ],
+          "feet_y": 152,
+          "foot_x_intervals_inclusive": [
+            [
+              94,
+              97
+            ]
+          ],
+          "margin": {
+            "left": 38,
+            "top": 70,
+            "right": 67,
+            "bottom": 39,
+            "minimum": 38,
+            "has_4px_margin": true
+          },
+          "alpha_values": [
+            0,
+            255
+          ],
+          "border_px": 0,
+          "spill_px": 0,
+          "interior_detail": 117.83,
+          "detail_percent": 110.08,
+          "raw_head_scale_py": {
+            "scale": 0.96,
+            "score": 0.615
+          },
+          "visual_head_box_xyxy_exclusive": [
+            77,
+            78,
+            113,
+            105
+          ],
+          "support_center_x_edge_coordinates": 96.0,
+          "alpha_iou_to_next": 0.852,
+          "foot_shift_to_next_px": 0.0,
+          "head_direction_matched": {
+            "scale": 0.96,
+            "score": 0.615,
+            "mirrored_measurement_only": false
+          },
+          "proposed_4x_face": {
+            "frame": 1,
+            "landmarks": [
+              {
+                "x": 90.197,
+                "y": 97.819,
+                "score": 0.589
+              },
+              {
+                "x": 98.521,
+                "y": 95.7,
+                "score": 0.717
+              },
+              {
+                "x": 85.0,
+                "y": 97.5,
+                "score": 0.816
+              },
+              {
+                "x": 99.0,
+                "y": 96.5,
+                "score": 0.719
+              }
+            ],
+            "eye_distance": 8.589,
+            "face_width": 14.0,
+            "eye_ratio": 1.132,
+            "face_width_ratio": 1.0,
+            "head_alignment": [
+              0.96,
+              71,
+              77,
+              0.615
+            ]
+          },
+          "same_yaw_as_anchor_after_mirroring": false,
+          "face_width_verified": false
+        },
+        {
+          "frame": 2,
+          "bbox_xyxy_exclusive": [
+            38,
+            70,
+            122,
+            153
+          ],
+          "feet_y": 152,
+          "foot_x_intervals_inclusive": [
+            [
+              94,
+              97
+            ]
+          ],
+          "margin": {
+            "left": 38,
+            "top": 70,
+            "right": 70,
+            "bottom": 39,
+            "minimum": 38,
+            "has_4px_margin": true
+          },
+          "alpha_values": [
+            0,
+            255
+          ],
+          "border_px": 0,
+          "spill_px": 0,
+          "interior_detail": 112.79,
+          "detail_percent": 105.372,
+          "raw_head_scale_py": {
+            "scale": 0.96,
+            "score": 0.662
+          },
+          "visual_head_box_xyxy_exclusive": [
+            82,
+            78,
+            115,
+            105
+          ],
+          "support_center_x_edge_coordinates": 96.0,
+          "alpha_iou_to_next": 0.6859,
+          "foot_shift_to_next_px": 0.0,
+          "head_direction_matched": {
+            "scale": 0.96,
+            "score": 0.662,
+            "mirrored_measurement_only": false
+          },
+          "proposed_4x_face": {
+            "frame": 2,
+            "landmarks": [
+              {
+                "x": 98.027,
+                "y": 97.801,
+                "score": 0.836
+              },
+              {
+                "x": 105.356,
+                "y": 95.329,
+                "score": 0.754
+              },
+              {
+                "x": 93.0,
+                "y": 98.5,
+                "score": 0.871
+              },
+              {
+                "x": 107.0,
+                "y": 98.5,
+                "score": 0.698
+              }
+            ],
+            "eye_distance": 7.735,
+            "face_width": 14.0,
+            "eye_ratio": 1.019,
+            "face_width_ratio": 1.0,
+            "head_alignment": [
+              0.96,
+              77,
+              77,
+              0.67
+            ]
+          },
+          "same_yaw_as_anchor_after_mirroring": true,
+          "face_width_verified": true
+        },
+        {
+          "frame": 3,
+          "bbox_xyxy_exclusive": [
+            56,
+            70,
+            115,
+            153
+          ],
+          "feet_y": 152,
+          "foot_x_intervals_inclusive": [
+            [
+              94,
+              97
+            ]
+          ],
+          "margin": {
+            "left": 56,
+            "top": 70,
+            "right": 77,
+            "bottom": 39,
+            "minimum": 39,
+            "has_4px_margin": true
+          },
+          "alpha_values": [
+            0,
+            255
+          ],
+          "border_px": 0,
+          "spill_px": 0,
+          "interior_detail": 108.75,
+          "detail_percent": 101.598,
+          "raw_head_scale_py": {
+            "scale": 0.9,
+            "score": 0.643
+          },
+          "visual_head_box_xyxy_exclusive": [
+            82,
+            78,
+            115,
+            105
+          ],
+          "support_center_x_edge_coordinates": 96.0,
+          "alpha_iou_to_next": 0.3992,
+          "foot_shift_to_next_px": 0.5,
+          "visual_head_width_px": 33,
+          "visual_head_height_px": 27,
+          "face_exclusion": "측면으로 한쪽 눈만 보임"
+        },
+        {
+          "frame": 4,
+          "bbox_xyxy_exclusive": [
+            65,
+            71,
+            153,
+            153
+          ],
+          "feet_y": 152,
+          "foot_x_intervals_inclusive": [
+            [
+              94,
+              98
+            ]
+          ],
+          "margin": {
+            "left": 65,
+            "top": 71,
+            "right": 39,
+            "bottom": 39,
+            "minimum": 39,
+            "has_4px_margin": true
+          },
+          "alpha_values": [
+            0,
+            255
+          ],
+          "border_px": 0,
+          "spill_px": 0,
+          "interior_detail": 98.77,
+          "detail_percent": 92.274,
+          "raw_head_scale_py": {
+            "scale": 0.6,
+            "score": 0.395
+          },
+          "visual_head_box_xyxy_exclusive": [
+            78,
+            78,
+            111,
+            106
+          ],
+          "support_center_x_edge_coordinates": 96.5,
+          "alpha_iou_to_next": 0.786,
+          "foot_shift_to_next_px": 0.5,
+          "visual_head_width_px": 33,
+          "visual_head_height_px": 28,
+          "face_exclusion": "후면"
+        },
+        {
+          "frame": 5,
+          "bbox_xyxy_exclusive": [
+            78,
+            71,
+            155,
+            153
+          ],
+          "feet_y": 152,
+          "foot_x_intervals_inclusive": [
+            [
+              94,
+              97
+            ]
+          ],
+          "margin": {
+            "left": 78,
+            "top": 71,
+            "right": 37,
+            "bottom": 39,
+            "minimum": 37,
+            "has_4px_margin": true
+          },
+          "alpha_values": [
+            0,
+            255
+          ],
+          "border_px": 0,
+          "spill_px": 0,
+          "interior_detail": 103.93,
+          "detail_percent": 97.095,
+          "raw_head_scale_py": {
+            "scale": 0.8,
+            "score": 0.516
+          },
+          "visual_head_box_xyxy_exclusive": [
+            78,
+            78,
+            111,
+            106
+          ],
+          "support_center_x_edge_coordinates": 96.0,
+          "alpha_iou_to_next": 0.6993,
+          "foot_shift_to_next_px": 0.0,
+          "visual_head_width_px": 33,
+          "visual_head_height_px": 28,
+          "face_exclusion": "측면으로 한쪽 눈만 보임"
+        },
+        {
+          "frame": 6,
+          "bbox_xyxy_exclusive": [
+            69,
+            69,
+            137,
+            153
+          ],
+          "feet_y": 152,
+          "foot_x_intervals_inclusive": [
+            [
+              94,
+              97
+            ]
+          ],
+          "margin": {
+            "left": 69,
+            "top": 69,
+            "right": 55,
+            "bottom": 39,
+            "minimum": 39,
+            "has_4px_margin": true
+          },
+          "alpha_values": [
+            0,
+            255
+          ],
+          "border_px": 0,
+          "spill_px": 0,
+          "interior_detail": 120.29,
+          "detail_percent": 112.379,
+          "raw_head_scale_py": {
+            "scale": 0.7,
+            "score": 0.505
+          },
+          "visual_head_box_xyxy_exclusive": [
+            75,
+            78,
+            109,
+            105
+          ],
+          "support_center_x_edge_coordinates": 96.0,
+          "alpha_iou_to_next": 0.4378,
+          "foot_shift_to_next_px": 0.0,
+          "head_direction_matched": {
+            "scale": 0.96,
+            "score": 0.61,
+            "mirrored_measurement_only": true
+          },
+          "proposed_4x_face": {
+            "frame": 6,
+            "landmarks": [
+              {
+                "x": 99.467,
+                "y": 97.252,
+                "score": 0.89
+              },
+              {
+                "x": 106.678,
+                "y": 95.121,
+                "score": 0.673
+              },
+              {
+                "x": 94.0,
+                "y": 98.5,
+                "score": 0.858
+              },
+              {
+                "x": 108.0,
+                "y": 97.5,
+                "score": 0.742
+              }
+            ],
+            "eye_distance": 7.519,
+            "face_width": 14.0,
+            "eye_ratio": 0.991,
+            "face_width_ratio": 1.0,
+            "head_alignment": [
+              0.96,
+              78,
+              77,
+              0.626
+            ]
+          },
+          "same_yaw_as_anchor_after_mirroring": true,
+          "face_width_verified": true
+        }
+      ]
+    }
+  }
+}

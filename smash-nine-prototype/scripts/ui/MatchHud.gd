@@ -1274,8 +1274,7 @@ func _build_card_panel() -> void:
 		var tab := _plate(row, Rect2(12, 6, 30, CARD_ROW_MIN - 12.0), _box(GOLD, Color.TRANSPARENT, 0, 3))
 		var number := _text(row, str(index + 1), Rect2(12, 6, 30, CARD_ROW_MIN - 12.0), 20, INK, true, HORIZONTAL_ALIGNMENT_CENTER)
 		number.add_theme_constant_override("outline_size", 0)
-		# A card without art yet shows its title's first letter in its kind's colour on a tile
-		# (D54: the new cards start that way).
+		# The prototype style and missing icons use the first letter of the translated title.
 		var tile := _plate(row, Rect2(52, 3, 48, 48), _box(Color(1, 1, 1, 0.08), Color(1, 1, 1, 0.35), 2, 6))
 		var letter := _text(row, "", Rect2(52, 3, 48, 48), 26, WHITE, true, HORIZONTAL_ALIGNMENT_CENTER)
 		card_letters.append(letter)
@@ -1398,8 +1397,6 @@ func _fill_cards(cards: Array) -> void:
 		nodes.kind.add_theme_color_override("font_color", color)
 		_fit_title_row(nodes)
 		(nodes.tab.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = color
-		# Original card icon (assets/art/ui/card_<id>.png); none in the prototype style, and none
-		# yet for the cards of D54: the title's first letter in the colour of the card's kind.
 		var icon := ART_SETTINGS.original_texture(CARD_ICON_ART % card.id)
 		card_icons[index].texture = icon
 		nodes.tile.visible = icon == null

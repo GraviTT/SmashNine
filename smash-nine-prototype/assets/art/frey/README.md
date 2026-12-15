@@ -1,6 +1,6 @@
 # Frey original sprite sheet
 
-**2026-10-14: both Frey sheets were redrawn (D33–D35).** The current contract is in `frey_moves_README.md`: base rows idle 6, walk 6, jump 1, fall 1, attack 6, shield 6, hurt 1 at 128 px, and a 192-px move sheet with 9 rows. The sections below are history.
+The current layout is in [frey_moves_README.md](frey_moves_README.md). The base sheet uses 128-px cells. The move sheet has 11 rows of 192-px cells, ending with `whirl_spin` for K. The sections below are history.
 
 ## CODEX-ART-28 move-row 보정
 

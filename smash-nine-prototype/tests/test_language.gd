@@ -139,20 +139,29 @@ func _run() -> void:
 	_check(main.hud.warning_label.text.contains("마그마"), "Realm hazard warning must translate")
 	_check(main.hud.realm_label.text.contains("무스펠헤임"), "Realm title and subtitle must translate independently")
 	await _capture("05-hazard-hud-ko")
-	main.hud.show_card_offer(CARDS.CARDS.slice(0, 3), 5.0)
-	_check(main.hud.card_labels[0].text.contains("공격력 +12%"), "Card title/description/kind must translate")
-	_check_card_fit(main.hud)
-	await _capture("08-soul-cards-ko")
-	main.hud.show_card_offer(CARDS.CARDS.slice(3, 6), 5.0)
-	_check_card_fit(main.hud)
-	await _capture("09-soul-cards-action-ko")
-	# The cards of D54: every one fits its card in Korean (the longest texts are theirs).
-	for first in range(6, CARDS.CARDS.size(), 3):
-		main.hud.show_card_offer(CARDS.CARDS.slice(first, first + 3), 8.0)
+	_check(CARDS.CARDS.size() == 19, "Expected 19 soul cards with dedicated icons")
+	for first in range(0, CARDS.CARDS.size(), 3):
+		var offer := CARDS.CARDS.slice(first, first + 3)
+		main.hud.show_card_offer(offer, 5.0 if first < 6 else 8.0)
 		_check_card_fit(main.hud)
-		if first == 6:
-			_check(main.hud.card_letters[0].text == "공", "A card without an icon shows its title's first letter (%s)" % main.hud.card_letters[0].text)
+		for index in offer.size():
+			var path := "res://assets/art/ui/card_%s.png" % offer[index].id
+			var icon: TextureRect = main.hud.card_icons[index]
+			_check(icon.is_visible_in_tree() and icon.texture != null and icon.texture.resource_path == path, "Expected dedicated card icon " + path)
+			_check(main.hud.card_letters[index].text.is_empty() and not main.hud.card_rows[index].tile.visible, "Letter tile should be hidden for " + path)
+		if first == 0:
+			_check(main.hud.card_labels[0].text.contains("공격력 +12%"), "Card title/description/kind must translate")
+			await _capture("08-soul-cards-ko")
+		elif first == 3:
+			await _capture("09-soul-cards-action-ko")
+		elif first == 6:
 			await _capture("10-soul-cards-d54-ko")
+	# Reuse an occupied slot to check that a missing icon clears the previous texture.
+	var missing_icon := CARDS.find("air_dash").duplicate()
+	missing_icon.id = "test_missing_icon"
+	main.hud.show_card_offer([missing_icon], 8.0)
+	_check(main.hud.card_icons[0].texture == null and main.hud.card_rows[0].tile.is_visible_in_tree(), "A missing icon should show the letter tile")
+	_check(main.hud.card_letters[0].is_visible_in_tree() and main.hud.card_letters[0].text == "공", "Air Dash without art should show the Korean title's first letter")
 	main.hud.hide_card_offer()
 	# Cover every generated monster name, including elite formatting.
 	for skin in ARCHETYPES.SKINS:

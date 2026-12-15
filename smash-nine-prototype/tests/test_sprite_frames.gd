@@ -1,5 +1,5 @@
 extends SceneTree
-## Every frame of the eight v2 fighter sheets (routine 2026-10-08): used frames are drawn and keep
+## Every frame of the fighter sheets (routine 2026-10-08): used frames are drawn and keep
 ## the 4 px transparent margin, unused cells are empty, and no frame looks cut except the ones
 ## listed below. "Looks cut" is the lead audit's test (tests/analysis/lead/frame_audit.gd): a
 ## filled straight line on the left, right or top of the drawing's bounding box (16+ px), or a
@@ -7,9 +7,9 @@ extends SceneTree
 ## frame fails here; a fix that uncuts a listed frame should drop it from the list.
 
 const CELL := 128
-const COUNTS := [4, 6, 1, 1, 4, 6, 1]
-## Characters redrawn with 6-frame motions (D33).
-const SHEET_COUNTS := {"frey_sheet.png": [6, 6, 2, 1, 1, 6, 6, 1], "luna_sheet.png": [6, 6, 2, 1, 1, 6, 6, 1], "luna_brave_sheet.png": [6, 6, 2, 1, 1, 6, 6, 1], "yuki_sheet.png": [6, 6, 2, 1, 1, 6, 6, 1], "nova_male_sheet.png": [6, 6, 2, 1, 1, 6, 6, 1], "nova_female_sheet.png": [6, 6, 2, 1, 1, 6, 6, 1], "rio_male_sheet.png": [6, 6, 2, 1, 1, 6, 6, 1], "rio_female_sheet.png": [6, 6, 2, 1, 1, 6, 6, 1], "xion_sheet.png": [6, 6, 2, 1, 1, 6, 6, 1]}
+## All main sheets share this layout, including Jupi before the fighter is playable.
+## Idle, walk (two rows), jump, fall, attack, shield, hurt.
+const COUNTS := [6, 6, 2, 1, 1, 6, 6, 1]
 const MARGIN := 4
 const EDGE_FILL := 16
 const CUT_RUN := 9
@@ -19,7 +19,7 @@ const SHEETS := [
 	"res://assets/art/luna/luna_sheet.png", "res://assets/art/luna/luna_brave_sheet.png",
 	"res://assets/art/nova/nova_male_sheet.png", "res://assets/art/nova/nova_female_sheet.png",
 	"res://assets/art/rio/rio_male_sheet.png", "res://assets/art/rio/rio_female_sheet.png",
-	"res://assets/art/xion/xion_sheet.png",
+	"res://assets/art/xion/xion_sheet.png", "res://assets/art/jupi/jupi_sheet.png",
 ]
 ## Straight edges that are in the source art itself (re-extracting the pose whole from its
 ## source adds nothing): shield rims, aura rings, a slash tip, Luna's hair edge.
@@ -56,7 +56,7 @@ func _initialize() -> void:
 
 
 ## Rule 1 (D32): every sliced fighter, move and monster cell has zero opaque pixels on its
-## one-pixel border. Move sheets may have character-specific row counts, but all use 128 px cells.
+## one-pixel border. Move sheets have six columns and may use larger cells (D34).
 func _check_all_moves_sheets(directory: String) -> void:
 	for file in DirAccess.get_files_at(directory):
 		if file.ends_with("_moves_sheet.png"):
@@ -152,13 +152,15 @@ func _check_sheet(path: String) -> void:
 	var sheet := Image.load_from_file(ProjectSettings.globalize_path(path))
 	var file := path.get_file()
 	var allowed: Array = SOURCE_EDGES.get(file, []) + KNOWN_CUT.get(file, [])
-	var counts: Array = SHEET_COUNTS.get(file, COUNTS)
-	for row in counts.size():
+	if sheet == null or sheet.get_size() != Vector2i(6 * CELL, COUNTS.size() * CELL):
+		failures.append("%s: expected a 6-column, %d-row main sheet" % [file, COUNTS.size()])
+		return
+	for row in COUNTS.size():
 		for column in 6:
 			var frame := sheet.get_region(Rect2i(column * CELL, row * CELL, CELL, CELL))
 			var name := "%s r%dc%d" % [file, row, column]
 			var bounds := _bounds(frame)
-			if column >= counts[row]:
+			if column >= COUNTS[row]:
 				if bounds.size != Vector2i.ZERO:
 					failures.append("%s: unused cell is not empty" % name)
 				continue

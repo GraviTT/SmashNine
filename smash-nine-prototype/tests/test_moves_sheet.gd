@@ -16,6 +16,7 @@ const ROW_COUNTS := {
 	"tumble": 6,
 	"attack_chain": 6,
 	"wing_hover": 6,
+	"whirl_spin": 6,
 }
 ## Luna and Brave Luna redrawn at 6 frames (2026-10-14, D33-D36); the special transformation is 12.
 const LUNA_ROW_COUNTS := {
@@ -37,6 +38,7 @@ const LUNA_ROW_COUNTS := {
 	"luna_brave_heart_laser": 6,
 	"luna_brave_tumble": 6,
 	"luna_brave_brave_grab": 6,
+	"luna_brave_brave_cyclone": 6,
 }
 
 var arena: Node2D
@@ -59,6 +61,7 @@ func _run() -> void:
 			_fail("Frey move sheet should add %s" % animation)
 		elif probe.character_sprite.sprite_frames.get_frame_count(animation) != int(ROW_COUNTS[row]):
 			_fail("%s should have %d frames" % [animation, ROW_COUNTS[row]])
+	_check_spin(probe.character_sprite.sprite_frames, &"frey_whirl_spin", 14.0, false)
 	probe.queue_free()
 	await process_frame
 	await _check_large_cell_sheet()
@@ -68,9 +71,7 @@ func _run() -> void:
 	await _expect_move("down J", "attack_down", func(fighter): fighter.perform_basic_attack("down", Vector2.DOWN))
 	await _expect_move("air-side J", "attack_air_side", func(fighter): fighter.perform_basic_attack("air_side", Vector2.RIGHT))
 	await _expect_chain()
-	# K (sword wave, 2026-11-03) plays the spike row's sweep until the spin has its own drawing;
-	# the wing hover has its own row (SKM-03, adopted 2026-11-03).
-	await _expect_move("sword wave", "spike_followup", func(fighter): fighter.perform_skill_one())
+	await _expect_move("sword wave", "whirl_spin", func(fighter): fighter.perform_skill_one())
 	await _expect_move("wing hover", "wing_hover", func(fighter): fighter._start_wing_hover())
 	await _expect_move("rising cleave", "rising_cleave", func(fighter): fighter.perform_skill_two())
 	await _expect_move("spike follow-up", "spike_followup", func(fighter):
@@ -103,6 +104,12 @@ func _run() -> void:
 		return
 	print("Move sheet tests passed (Frey, Luna, Brave Luna, Nova, Yuki, Rio rows and missing-sheet fallback)")
 	quit(0)
+
+func _check_spin(frames: SpriteFrames, animation: StringName, fps: float, looping: bool) -> void:
+	if not frames.has_animation(animation):
+		return # Already reported by the row count check.
+	if not is_equal_approx(frames.get_animation_speed(animation), fps) or frames.get_animation_loop(animation) != looping:
+		_fail("%s should play at %.1f fps (loop = %s)" % [animation, fps, looping])
 
 func _fighter(missing_moves: bool) -> Node:
 	var fighter: Node = PLAYER_FACTORY.create("frey")
@@ -149,6 +156,7 @@ func _test_luna_rows_and_moves() -> void:
 			_fail("Luna move sheets should add %s" % animation)
 		elif probe.character_sprite.sprite_frames.get_frame_count(animation) != int(LUNA_ROW_COUNTS[animation_name]):
 			_fail("%s should have %d frames" % [animation, LUNA_ROW_COUNTS[animation_name]])
+	_check_spin(probe.character_sprite.sprite_frames, &"luna_brave_brave_cyclone", 20.0, true)
 	probe.queue_free()
 	await process_frame
 
@@ -315,13 +323,13 @@ func _play_character_row(fighter: Node, character_id: String, row: String) -> vo
 func _check_large_cell_sheet() -> void:
 	var fighter := _move_fighter("frey", false)
 	var frames: SpriteFrames = fighter.character_sprite.sprite_frames
-	var large := Image.create(192 * 6, 192 * 10, false, Image.FORMAT_RGBA8)
+	var large := Image.create(192 * 6, 192 * ROW_COUNTS.size(), false, Image.FORMAT_RGBA8)
 	large.fill(Color.WHITE)
 	if not fighter._add_move_sheet_animations(frames, "frey", ImageTexture.create_from_image(large), fighter.get_move_sheet_rows()):
 		_fail("a 192-px move sheet should load")
 	elif frames.get_frame_texture(&"frey_descent", 0).get_size() != Vector2(192, 192):
 		_fail("192-px move frames should stay 192 px, got %s" % frames.get_frame_texture(&"frey_descent", 0).get_size())
-	var small := Image.create(100 * 6, 100 * 8, false, Image.FORMAT_RGBA8)
+	var small := Image.create(100 * 6, 100 * ROW_COUNTS.size(), false, Image.FORMAT_RGBA8)
 	if fighter._add_move_sheet_animations(frames, "frey", ImageTexture.create_from_image(small), fighter.get_move_sheet_rows()):
 		_fail("a move sheet with cells smaller than the main sheet should be refused")
 	fighter.queue_free()

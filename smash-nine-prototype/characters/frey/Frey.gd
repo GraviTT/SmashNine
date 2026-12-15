@@ -52,6 +52,7 @@ const MOVE_SHEET_ROWS := [
 	["tumble", 6, 21.0, true],
 	["attack_chain", 6, 21.0, false],
 	["wing_hover", 6, 20.0, false],
+	["whirl_spin", 6, 14.0, false],
 ]
 
 var combo_step := 0
@@ -408,14 +409,14 @@ func _end_skill_dash() -> void:
 
 # --- K: sword wave ---
 
-## One spin (the spike row's sweep until the spin has its own drawing), then the wave.
+## The wave leaves on the third drawing, with the sword fully extended.
 func _sword_wave_start() -> void:
 	_reset_combo()
 	rising_followup_timer = 0.0
 	var horizontal := _get_late_horizontal_direction()
 	if horizontal != 0:
 		facing = horizontal
-	_start_attack(0.16, 0.26, Callable(self, "_sword_wave"), Vector2i(4, 5), &"spike_followup")
+	_start_attack(0.16, 0.26, Callable(self, "_sword_wave"), Vector2i(4, 5), &"whirl_spin")
 
 func _sword_wave() -> void:
 	var direction := Vector2(facing, _wave_tilt() * WAVE_TILT).normalized()

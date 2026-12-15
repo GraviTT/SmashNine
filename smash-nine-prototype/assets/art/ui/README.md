@@ -1,6 +1,8 @@
 # Soul card icons
 
-`scripts/match/SoulCards.gd`의 여섯 소울 성장 카드를 위한 48×48 RGBA 픽셀 아이콘이다. 카드 패널에서는 1배로 그리며 최근접 필터를 사용한다.
+`scripts/match/SoulCards.gd`의 소울 카드 19장은 각각 48×48 RGBA 전용 아이콘을 쓴다. 경기와 연습 모두 `MatchHud.gd`가 카드 ID로 `res://assets/art/ui/card_<id>.png`를 불러와 원래 크기로 그린다. 그림이 없으면 번역한 카드 이름의 첫 글자를 표시한다.
+
+2026-12-15에 추가한 공통 행동 8장과 캐릭터 전용 5장은 [13장 목록](../../../../reports/codex-ui-cards-13/README.md)에서 볼 수 있다. 아래 표와 제작 기록은 기존 6장에 해당한다.
 
 | 파일 | 의미 | 상징 |
 |---|---|---|
@@ -16,8 +18,6 @@
 도구: 내장 ImageGen. 각 아이콘은 `single centered 48x48-ready fantasy pixel emblem; strong dark-navy outline; transparent background; no card frame/text/character/UI/watermark`를 공통 프롬프트로 사용했다. 개별 주제는 위 표의 상징을 그대로 지정했다.
 
 팔레트는 공통 남청 외곽에 카드 의미별 강조색을 더했다: Power=강철·주황, Vitality=진홍·초록, Swiftness=은색·청록, Anchor=강철·남보라, Sky Step=하늘색·흰색, Last Stand=강철·자홍. Godot 후처리에서 각 아이콘을 42×42 이내로 맞춰 3픽셀 이상의 투명 여백과 통일된 시각 무게를 확보했다.
-
-리드가 카드 UI를 연결할 때 `res://assets/art/ui/card_<id>.png`를 `SoulCards.gd`의 `id`와 동일한 이름으로 불러오면 된다.
 
 ## ART-25 렐름 및 HUD 세트
 

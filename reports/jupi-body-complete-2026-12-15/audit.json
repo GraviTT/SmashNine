@@ -1,0 +1,183 @@
+{
+  "character": "jupi",
+  "look": "2 (천둥 북잡이)",
+  "rows_complete": 10,
+  "total_frames": 48,
+  "total_strip_bytes": 612513,
+  "concept_assets": {
+    "idle_anchor": {
+      "size": [
+        128,
+        128
+      ],
+      "bytes": 13237
+    },
+    "face": {
+      "size": [
+        256,
+        256
+      ],
+      "bytes": 126954
+    },
+    "illustration": {
+      "size": [
+        1024,
+        1536
+      ],
+      "bytes": 963618
+    }
+  },
+  "all_pass": true,
+  "rows": [
+    {
+      "row": "idle",
+      "cell": 128,
+      "frames": 6,
+      "fps": 6.3,
+      "loop": true,
+      "bytes": 79774,
+      "size_ok": true,
+      "border_px": 0,
+      "min_margin": 7,
+      "green_spill": 0,
+      "non_binary_alpha": 0,
+      "idle_f1_exact_anchor": true,
+      "pass": true
+    },
+    {
+      "row": "walk",
+      "cell": 128,
+      "frames": 8,
+      "fps": 13.3,
+      "loop": true,
+      "bytes": 104597,
+      "size_ok": true,
+      "border_px": 0,
+      "min_margin": 7,
+      "green_spill": 0,
+      "non_binary_alpha": 0,
+      "idle_f1_exact_anchor": null,
+      "pass": true
+    },
+    {
+      "row": "jump",
+      "cell": 128,
+      "frames": 3,
+      "fps": 10,
+      "loop": false,
+      "bytes": 40654,
+      "size_ok": true,
+      "border_px": 0,
+      "min_margin": 4,
+      "green_spill": 0,
+      "non_binary_alpha": 0,
+      "idle_f1_exact_anchor": null,
+      "pass": true
+    },
+    {
+      "row": "fall",
+      "cell": 128,
+      "frames": 2,
+      "fps": 8,
+      "loop": true,
+      "bytes": 28767,
+      "size_ok": true,
+      "border_px": 0,
+      "min_margin": 6,
+      "green_spill": 0,
+      "non_binary_alpha": 0,
+      "idle_f1_exact_anchor": null,
+      "pass": true
+    },
+    {
+      "row": "land",
+      "cell": 128,
+      "frames": 2,
+      "fps": 12,
+      "loop": false,
+      "bytes": 28033,
+      "size_ok": true,
+      "border_px": 0,
+      "min_margin": 7,
+      "green_spill": 0,
+      "non_binary_alpha": 0,
+      "idle_f1_exact_anchor": null,
+      "pass": true
+    },
+    {
+      "row": "attack",
+      "cell": 128,
+      "frames": 6,
+      "fps": 35.25,
+      "loop": false,
+      "bytes": 69971,
+      "size_ok": true,
+      "border_px": 0,
+      "min_margin": 7,
+      "green_spill": 0,
+      "non_binary_alpha": 0,
+      "idle_f1_exact_anchor": null,
+      "pass": true
+    },
+    {
+      "row": "shield",
+      "cell": 128,
+      "frames": 6,
+      "fps": 12,
+      "loop": false,
+      "bytes": 73526,
+      "size_ok": true,
+      "border_px": 0,
+      "min_margin": 7,
+      "green_spill": 0,
+      "non_binary_alpha": 0,
+      "idle_f1_exact_anchor": null,
+      "pass": true
+    },
+    {
+      "row": "hurt",
+      "cell": 128,
+      "frames": 3,
+      "fps": 12,
+      "loop": false,
+      "bytes": 44106,
+      "size_ok": true,
+      "border_px": 0,
+      "min_margin": 7,
+      "green_spill": 0,
+      "non_binary_alpha": 0,
+      "idle_f1_exact_anchor": null,
+      "pass": true
+    },
+    {
+      "row": "victory",
+      "cell": 192,
+      "frames": 6,
+      "fps": 8,
+      "loop": false,
+      "bytes": 80443,
+      "size_ok": true,
+      "border_px": 0,
+      "min_margin": 24,
+      "green_spill": 0,
+      "non_binary_alpha": 0,
+      "idle_f1_exact_anchor": null,
+      "pass": true
+    },
+    {
+      "row": "defeat",
+      "cell": 192,
+      "frames": 6,
+      "fps": 10,
+      "loop": false,
+      "bytes": 62642,
+      "size_ok": true,
+      "border_px": 0,
+      "min_margin": 34,
+      "green_spill": 0,
+      "non_binary_alpha": 0,
+      "idle_f1_exact_anchor": null,
+      "pass": true
+    }
+  ]
+}

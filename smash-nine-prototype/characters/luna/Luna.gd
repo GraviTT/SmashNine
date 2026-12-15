@@ -36,6 +36,7 @@ const BRAVE_MOVE_SHEET_ROWS := [
 	["heart_laser", 6, 12.0, false],
 	["tumble", 6, 21.0, true],
 	["brave_grab", 6, 18.0, false],
+	["brave_cyclone", 6, 20.0, true],
 ]
 ## The special transformation (user 2026-10-14): the 12-frame row at its own speed. She becomes
 ## Brave Luna, with the burst, as she lands on frame 9; the ultimate's super armour covers the motion.
@@ -919,8 +920,7 @@ func _cyclone_start() -> void:
 func _spin_cyclone() -> void:
 	cyclone_timer = CYCLONE_TIME
 	attack_lock_timer = CYCLONE_TIME
-	# The tumble row loops a spin until the cyclone has its own body row (CODEX-SKM-04).
-	_play_sprite_action(&"brave_cyclone" if _has_motion_row(&"brave_cyclone") else &"tumble", CYCLONE_TIME)
+	_play_sprite_action(&"brave_cyclone" if _has_motion_row(&"brave_cyclone") else &"attack", CYCLONE_TIME)
 	_clear_cyclone()
 	cyclone = Node2D.new()
 	cyclone.set_script(BARRIER_SCRIPT)

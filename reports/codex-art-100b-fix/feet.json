@@ -1,0 +1,154 @@
+{
+  "unit": "px",
+  "method": "walk_feet.feet, y=116..120, union of opaque boot pixels. Left and right are screen sides. Both soles independently verified at y=120. Exclude staff at x<45. Each centre is (min_x + max_x)/2, inclusive. No loop.",
+  "x_min_boot_roi": 45,
+  "y_band_inclusive": [
+    116,
+    120
+  ],
+  "floor_y": 120,
+  "limit_px": 3,
+  "frames": [
+    {
+      "frame": 1,
+      "left": {
+        "band_x": [
+          48,
+          62
+        ],
+        "centre_x": 55.0,
+        "bottom_y": 120,
+        "sole_row_x": [
+          49,
+          62
+        ],
+        "sole_centre_x": 55.5
+      },
+      "right": {
+        "band_x": [
+          72,
+          87
+        ],
+        "centre_x": 79.5,
+        "bottom_y": 120,
+        "sole_row_x": [
+          72,
+          87
+        ],
+        "sole_centre_x": 79.5
+      },
+      "excluded_staff_x_116_120": [
+        [
+          37,
+          40
+        ]
+      ]
+    },
+    {
+      "frame": 2,
+      "left": {
+        "band_x": [
+          48,
+          62
+        ],
+        "centre_x": 55.0,
+        "bottom_y": 120,
+        "sole_row_x": [
+          48,
+          61
+        ],
+        "sole_centre_x": 54.5
+      },
+      "right": {
+        "band_x": [
+          72,
+          87
+        ],
+        "centre_x": 79.5,
+        "bottom_y": 120,
+        "sole_row_x": [
+          72,
+          87
+        ],
+        "sole_centre_x": 79.5
+      },
+      "excluded_staff_x_116_120": []
+    },
+    {
+      "frame": 3,
+      "left": {
+        "band_x": [
+          48,
+          62
+        ],
+        "centre_x": 55.0,
+        "bottom_y": 120,
+        "sole_row_x": [
+          49,
+          62
+        ],
+        "sole_centre_x": 55.5
+      },
+      "right": {
+        "band_x": [
+          72,
+          87
+        ],
+        "centre_x": 79.5,
+        "bottom_y": 120,
+        "sole_row_x": [
+          73,
+          87
+        ],
+        "sole_centre_x": 80.0
+      },
+      "excluded_staff_x_116_120": [
+        [
+          36,
+          39
+        ]
+      ]
+    }
+  ],
+  "moves": [
+    {
+      "pair": [
+        1,
+        2
+      ],
+      "left": {
+        "dx": 0.0,
+        "dy": 0,
+        "distance_px": 0.0,
+        "sole_row_distance_px": 1.0
+      },
+      "right": {
+        "dx": 0.0,
+        "dy": 0,
+        "distance_px": 0.0,
+        "sole_row_distance_px": 0.0
+      }
+    },
+    {
+      "pair": [
+        2,
+        3
+      ],
+      "left": {
+        "dx": 0.0,
+        "dy": 0,
+        "distance_px": 0.0,
+        "sole_row_distance_px": 1.0
+      },
+      "right": {
+        "dx": 0.0,
+        "dy": 0,
+        "distance_px": 0.0,
+        "sole_row_distance_px": 0.5
+      }
+    }
+  ],
+  "max_boot_movement_px": 0.0,
+  "max_sole_row_movement_px": 1.0,
+  "pass": true
+}

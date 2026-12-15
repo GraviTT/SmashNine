@@ -371,6 +371,8 @@ func _test_cyclone() -> void:
 		_fail("Brave L should start the cyclone spin")
 		await _clear()
 		return
+	if luna.character_sprite.animation != &"luna_brave_brave_cyclone":
+		_fail("Brave L should play the cyclone row during the spin")
 	var hp_before: float = luna.hp
 	rio.facing = -1
 	var wave: Node = rio._spawn_projectile(Vector2(24, 54), 6, 300, Vector2.LEFT, Color.WHITE, 640.0, 0.6)
@@ -379,6 +381,8 @@ func _test_cyclone() -> void:
 		_fail("The cyclone should stop Rio's wave before it reaches Luna")
 	if not luna.try_skill_two_followup():
 		_fail("L again should fire the cyclone")
+	elif luna.character_sprite.animation != &"luna_brave_luna_breaker":
+		_fail("Firing the cyclone should end the spin and show the release")
 	var stunned := false
 	for frame in 40:
 		await physics_frame

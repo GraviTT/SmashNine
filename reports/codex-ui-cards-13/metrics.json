@@ -1,0 +1,2065 @@
+{
+  "summary": {
+    "candidate_count": 13,
+    "passed": 13,
+    "action": 8,
+    "character": 5,
+    "reference_count": 6,
+    "total_png_bytes": 15847,
+    "format": "48x48 RGBA8 PNG",
+    "alpha_values": [
+      0,
+      255
+    ],
+    "minimum_transparent_margin_px": 3,
+    "bbox_long_side_px": 42,
+    "border_nonzero_px": 0,
+    "transparent_rgb_nonzero_px": 0,
+    "green_spill_px": 0,
+    "candidate_opaque_px": [
+      661,
+      869
+    ],
+    "reference_opaque_px": [
+      660,
+      879
+    ],
+    "candidate_visible_colors": [
+      9,
+      10
+    ],
+    "reference_visible_colors": [
+      8,
+      10
+    ],
+    "action_accent_pixels": [
+      37,
+      132
+    ],
+    "character_accent_pixels": [
+      31,
+      98
+    ],
+    "pairs_checked": 171,
+    "identical_pairs": 0,
+    "identical_alpha_masks": 0,
+    "closest_silhouette": {
+      "ids": [
+        "deep_gravity",
+        "extended_magazine"
+      ],
+      "silhouette_iou": 0.69464,
+      "rgb_cosine": 0.72838
+    },
+    "closest_color_layout": {
+      "ids": [
+        "meteor_landing",
+        "last_flame"
+      ],
+      "silhouette_iou": 0.55394,
+      "rgb_cosine": 0.80598
+    }
+  },
+  "methods": {
+    "bbox_xyxy": "왼쪽·위 포함, 오른쪽·아래 제외",
+    "edge_ink_percent": "상하좌우 중 배경과 닿은 불투명 픽셀에서 RGB 최댓값이 55 미만인 픽셀의 비율",
+    "green_test_px": "RGB를 부호 있는 정수로 변환한 뒤 전체 2304픽셀에서 G > R+40 및 G > B+40인 수. 신규 후보 예외 없음.",
+    "silhouette_iou": "48×48 원위치에서 두 알파 마스크의 교집합 픽셀 수를 합집합 픽셀 수로 나눈 값",
+    "rgb_cosine": "투명 영역을 검정으로 두고 RGB에 반경 1.2픽셀 가우시안 블러를 적용한 후 전체 RGB 벡터의 코사인 유사도. 육안 재검토할 쌍의 순위를 정하는 용도"
+  },
+  "previews": {
+    "matches_pixel_for_pixel": {
+      "cards-1x.png": 19,
+      "cards-board-4x.png": 19
+    },
+    "background": "#0c1220",
+    "text_contrast": {
+      "#f1f5ff / #0c1220": 17.14,
+      "#bbc9df / #0c1220": 11.16,
+      "#f3cd7c / #0c1220": 12.32,
+      "#5fd0ff / #0c1220": 10.64,
+      "#ff7ab8 / #0c1220": 7.77,
+      "#f1f5ff / #121d31": 15.45,
+      "#bbc9df / #121d31": 10.06
+    }
+  },
+  "installation": {
+    "script_ast_valid": true,
+    "script_ids_match": true,
+    "installer_run": false,
+    "game_run": false
+  },
+  "candidates": {
+    "air_dash": {
+      "file": "art/bakeoff/ui/cards/card_air_dash-v1.png",
+      "name_ko": "공중 대시",
+      "kind": "action",
+      "bytes": 1198,
+      "sha256": "88bcb30901933df0c0aa098a01c0c6d548acabcef7ac30274c4d17e22be69183",
+      "size": [
+        48,
+        48
+      ],
+      "mode": "RGBA",
+      "alpha_values": [
+        0,
+        255
+      ],
+      "bbox_xyxy": [
+        3,
+        5,
+        45,
+        43
+      ],
+      "margins_ltrb": [
+        3,
+        5,
+        3,
+        5
+      ],
+      "outer_3px_nonzero_alpha": 0,
+      "transparent_rgb_nonzero": 0,
+      "opaque_px": 776,
+      "ink_px": 302,
+      "edge_ink_percent": 90.76,
+      "visible_colors": 10,
+      "palette_px": {
+        "#0d1632": 302,
+        "#5fd0ff": 101,
+        "#147cb0": 96,
+        "#a7e8f5": 79,
+        "#2c4272": 71,
+        "#f6bf43": 38,
+        "#ffffff": 30,
+        "#93501e": 29,
+        "#5679aa": 24,
+        "#fff0a8": 6
+      },
+      "green_test_px": 0,
+      "kind_accent": "#5fd0ff",
+      "accent_px": 101,
+      "green_spill_px": 0,
+      "sidecar_matches": true
+    },
+    "meteor_landing": {
+      "file": "art/bakeoff/ui/cards/card_meteor_landing-v1.png",
+      "name_ko": "유성 착지",
+      "kind": "action",
+      "bytes": 1018,
+      "sha256": "c760ade65e91d1f7bc4eaaf129439f304256b3c6d36ef804e735a7cb9dec2818",
+      "size": [
+        48,
+        48
+      ],
+      "mode": "RGBA",
+      "alpha_values": [
+        0,
+        255
+      ],
+      "bbox_xyxy": [
+        3,
+        3,
+        45,
+        44
+      ],
+      "margins_ltrb": [
+        3,
+        3,
+        3,
+        4
+      ],
+      "outer_3px_nonzero_alpha": 0,
+      "transparent_rgb_nonzero": 0,
+      "opaque_px": 796,
+      "ink_px": 239,
+      "edge_ink_percent": 89.2,
+      "visible_colors": 10,
+      "palette_px": {
+        "#0d1328": 239,
+        "#d92d25": 176,
+        "#ff7020": 106,
+        "#ffc139": 103,
+        "#5fd0ff": 42,
+        "#edfdff": 32,
+        "#657187": 30,
+        "#771734": 25,
+        "#156fa8": 24,
+        "#fff3b2": 19
+      },
+      "green_test_px": 0,
+      "kind_accent": "#5fd0ff",
+      "accent_px": 42,
+      "green_spill_px": 0,
+      "sidecar_matches": true
+    },
+    "riposte": {
+      "file": "art/bakeoff/ui/cards/card_riposte-v1.png",
+      "name_ko": "되받아치기",
+      "kind": "action",
+      "bytes": 1388,
+      "sha256": "8458368f536326aec4be15681013038dda18730572629e8e4f4448d023e2184d",
+      "size": [
+        48,
+        48
+      ],
+      "mode": "RGBA",
+      "alpha_values": [
+        0,
+        255
+      ],
+      "bbox_xyxy": [
+        3,
+        3,
+        45,
+        44
+      ],
+      "margins_ltrb": [
+        3,
+        3,
+        3,
+        4
+      ],
+      "outer_3px_nonzero_alpha": 0,
+      "transparent_rgb_nonzero": 0,
+      "opaque_px": 855,
+      "ink_px": 242,
+      "edge_ink_percent": 83.97,
+      "visible_colors": 9,
+      "palette_px": {
+        "#0d1328": 242,
+        "#b7c0ca": 133,
+        "#165390": 106,
+        "#52627d": 84,
+        "#5fd0ff": 82,
+        "#995218": 70,
+        "#f4b23e": 61,
+        "#ffffff": 50,
+        "#ffe697": 27
+      },
+      "green_test_px": 0,
+      "kind_accent": "#5fd0ff",
+      "accent_px": 82,
+      "green_spill_px": 0,
+      "sidecar_matches": true
+    },
+    "soul_drain": {
+      "file": "art/bakeoff/ui/cards/card_soul_drain-v1.png",
+      "name_ko": "소울 흡수",
+      "kind": "action",
+      "bytes": 1054,
+      "sha256": "b6a6aeb0030951ceb071a70582146d35e41ec52361218df8b69fbfbeb141586d",
+      "size": [
+        48,
+        48
+      ],
+      "mode": "RGBA",
+      "alpha_values": [
+        0,
+        255
+      ],
+      "bbox_xyxy": [
+        12,
+        3,
+        36,
+        45
+      ],
+      "margins_ltrb": [
+        12,
+        3,
+        12,
+        3
+      ],
+      "outer_3px_nonzero_alpha": 0,
+      "transparent_rgb_nonzero": 0,
+      "opaque_px": 664,
+      "ink_px": 165,
+      "edge_ink_percent": 94.66,
+      "visible_colors": 9,
+      "palette_px": {
+        "#0d1531": 165,
+        "#1bb398": 133,
+        "#7af9da": 101,
+        "#5fd0ff": 80,
+        "#115570": 76,
+        "#f4ffff": 46,
+        "#e33d50": 31,
+        "#ff879f": 27,
+        "#891936": 5
+      },
+      "green_test_px": 0,
+      "kind_accent": "#5fd0ff",
+      "accent_px": 80,
+      "green_spill_px": 0,
+      "sidecar_matches": true
+    },
+    "last_flame": {
+      "file": "art/bakeoff/ui/cards/card_last_flame-v1.png",
+      "name_ko": "마지막 불꽃",
+      "kind": "action",
+      "bytes": 1105,
+      "sha256": "0052a6afb6b73db8de24d9a74dcdf6730463ad4df3662dc1eb5861a2b9f57cd2",
+      "size": [
+        48,
+        48
+      ],
+      "mode": "RGBA",
+      "alpha_values": [
+        0,
+        255
+      ],
+      "bbox_xyxy": [
+        7,
+        3,
+        41,
+        45
+      ],
+      "margins_ltrb": [
+        7,
+        3,
+        7,
+        3
+      ],
+      "outer_3px_nonzero_alpha": 0,
+      "transparent_rgb_nonzero": 0,
+      "opaque_px": 803,
+      "ink_px": 228,
+      "edge_ink_percent": 96.5,
+      "visible_colors": 9,
+      "palette_px": {
+        "#0d1328": 228,
+        "#c82436": 143,
+        "#f74729": 137,
+        "#ffc342": 74,
+        "#6e142e": 68,
+        "#ff8a18": 64,
+        "#5fd0ff": 37,
+        "#fff3b2": 35,
+        "#eaf7f8": 17
+      },
+      "green_test_px": 0,
+      "kind_accent": "#5fd0ff",
+      "accent_px": 37,
+      "green_spill_px": 0,
+      "sidecar_matches": true
+    },
+    "chaser": {
+      "file": "art/bakeoff/ui/cards/card_chaser-v1.png",
+      "name_ko": "추격자",
+      "kind": "action",
+      "bytes": 1017,
+      "sha256": "a486c19c3c1fdfd2bf0981eb48495d3ecc23eaf76066eb96363e682d780dd066",
+      "size": [
+        48,
+        48
+      ],
+      "mode": "RGBA",
+      "alpha_values": [
+        0,
+        255
+      ],
+      "bbox_xyxy": [
+        3,
+        4,
+        45,
+        44
+      ],
+      "margins_ltrb": [
+        3,
+        4,
+        3,
+        4
+      ],
+      "outer_3px_nonzero_alpha": 0,
+      "transparent_rgb_nonzero": 0,
+      "opaque_px": 661,
+      "ink_px": 224,
+      "edge_ink_percent": 92.02,
+      "visible_colors": 9,
+      "palette_px": {
+        "#0d1328": 224,
+        "#147cb0": 105,
+        "#f4b329": 75,
+        "#5fd0ff": 63,
+        "#713411": 54,
+        "#9be9f4": 52,
+        "#b36a1d": 40,
+        "#fff8d5": 25,
+        "#ffde6d": 23
+      },
+      "green_test_px": 0,
+      "kind_accent": "#5fd0ff",
+      "accent_px": 63,
+      "green_spill_px": 0,
+      "sidecar_matches": true
+    },
+    "hunter": {
+      "file": "art/bakeoff/ui/cards/card_hunter-v1.png",
+      "name_ko": "사냥꾼",
+      "kind": "action",
+      "bytes": 1296,
+      "sha256": "3526caccb0f0acff545026ad0bc7f48f8c9eb84af6d024530092b3373d4a7545",
+      "size": [
+        48,
+        48
+      ],
+      "mode": "RGBA",
+      "alpha_values": [
+        0,
+        255
+      ],
+      "bbox_xyxy": [
+        3,
+        4,
+        45,
+        44
+      ],
+      "margins_ltrb": [
+        3,
+        4,
+        3,
+        4
+      ],
+      "outer_3px_nonzero_alpha": 0,
+      "transparent_rgb_nonzero": 0,
+      "opaque_px": 869,
+      "ink_px": 310,
+      "edge_ink_percent": 95.83,
+      "visible_colors": 10,
+      "palette_px": {
+        "#0d1328": 310,
+        "#5fd0ff": 130,
+        "#fff3db": 94,
+        "#9f4ecb": 94,
+        "#656e84": 48,
+        "#ffffff": 47,
+        "#df98f6": 47,
+        "#b7c0ca": 43,
+        "#15649c": 34,
+        "#58208c": 22
+      },
+      "green_test_px": 0,
+      "kind_accent": "#5fd0ff",
+      "accent_px": 130,
+      "green_spill_px": 0,
+      "sidecar_matches": true
+    },
+    "overcharge": {
+      "file": "art/bakeoff/ui/cards/card_overcharge-v1.png",
+      "name_ko": "궁극기 가속",
+      "kind": "action",
+      "bytes": 1317,
+      "sha256": "70e48797e0ca7926de87b46bfe31d2866c0cbf995039870cc3b14a1c617ac7a4",
+      "size": [
+        48,
+        48
+      ],
+      "mode": "RGBA",
+      "alpha_values": [
+        0,
+        255
+      ],
+      "bbox_xyxy": [
+        3,
+        3,
+        45,
+        45
+      ],
+      "margins_ltrb": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "outer_3px_nonzero_alpha": 0,
+      "transparent_rgb_nonzero": 0,
+      "opaque_px": 828,
+      "ink_px": 258,
+      "edge_ink_percent": 85.71,
+      "visible_colors": 9,
+      "palette_px": {
+        "#0d1328": 258,
+        "#5fd0ff": 132,
+        "#f4b32d": 101,
+        "#15557a": 99,
+        "#be701d": 65,
+        "#7b3a11": 62,
+        "#fff8de": 45,
+        "#ffe680": 42,
+        "#b0f6ff": 24
+      },
+      "green_test_px": 0,
+      "kind_accent": "#5fd0ff",
+      "accent_px": 132,
+      "green_spill_px": 0,
+      "sidecar_matches": true
+    },
+    "second_wingbeat": {
+      "file": "art/bakeoff/ui/cards/card_second_wingbeat-v1.png",
+      "name_ko": "두 번째 날갯짓",
+      "kind": "character",
+      "bytes": 1316,
+      "sha256": "d4202e4c5b389b5035136cb7930e944c80f74e92bbcbd43af1e91eb4b81bf2e9",
+      "size": [
+        48,
+        48
+      ],
+      "mode": "RGBA",
+      "alpha_values": [
+        0,
+        255
+      ],
+      "bbox_xyxy": [
+        3,
+        7,
+        45,
+        40
+      ],
+      "margins_ltrb": [
+        3,
+        7,
+        3,
+        8
+      ],
+      "outer_3px_nonzero_alpha": 0,
+      "transparent_rgb_nonzero": 0,
+      "opaque_px": 828,
+      "ink_px": 204,
+      "edge_ink_percent": 77.08,
+      "visible_colors": 10,
+      "palette_px": {
+        "#0d1328": 204,
+        "#fff7e5": 184,
+        "#f2ad28": 148,
+        "#ffdb66": 90,
+        "#9e5e24": 88,
+        "#14316a": 50,
+        "#ff7ab8": 36,
+        "#b32364": 14,
+        "#2e65c4": 12,
+        "#ffffff": 2
+      },
+      "green_test_px": 0,
+      "kind_accent": "#ff7ab8",
+      "accent_px": 36,
+      "green_spill_px": 0,
+      "sidecar_matches": true
+    },
+    "twin_stars": {
+      "file": "art/bakeoff/ui/cards/card_twin_stars-v1.png",
+      "name_ko": "쌍둥이 별",
+      "kind": "character",
+      "bytes": 1253,
+      "sha256": "3f3e0557c38088f2e6d6bd0cf3901a478bcc8d8b89564ea26bf98fb66ec1c83e",
+      "size": [
+        48,
+        48
+      ],
+      "mode": "RGBA",
+      "alpha_values": [
+        0,
+        255
+      ],
+      "bbox_xyxy": [
+        3,
+        5,
+        45,
+        42
+      ],
+      "margins_ltrb": [
+        3,
+        5,
+        3,
+        6
+      ],
+      "outer_3px_nonzero_alpha": 0,
+      "transparent_rgb_nonzero": 0,
+      "opaque_px": 671,
+      "ink_px": 174,
+      "edge_ink_percent": 88.82,
+      "visible_colors": 10,
+      "palette_px": {
+        "#0d1328": 174,
+        "#ff7ab8": 98,
+        "#f446a4": 94,
+        "#8e1e61": 92,
+        "#ffa92a": 78,
+        "#bd601e": 43,
+        "#ffffff": 31,
+        "#ffda67": 29,
+        "#fff8b4": 16,
+        "#ffcee5": 16
+      },
+      "green_test_px": 0,
+      "kind_accent": "#ff7ab8",
+      "accent_px": 98,
+      "green_spill_px": 0,
+      "sidecar_matches": true
+    },
+    "deep_gravity": {
+      "file": "art/bakeoff/ui/cards/card_deep_gravity-v1.png",
+      "name_ko": "깊은 중력",
+      "kind": "character",
+      "bytes": 1330,
+      "sha256": "ef1392b197bfe2ff50a5e9c1f1ac63013b1c4d3800d7af81466aeb9756ebe138",
+      "size": [
+        48,
+        48
+      ],
+      "mode": "RGBA",
+      "alpha_values": [
+        0,
+        255
+      ],
+      "bbox_xyxy": [
+        3,
+        8,
+        45,
+        40
+      ],
+      "margins_ltrb": [
+        3,
+        8,
+        3,
+        8
+      ],
+      "outer_3px_nonzero_alpha": 0,
+      "transparent_rgb_nonzero": 0,
+      "opaque_px": 866,
+      "ink_px": 285,
+      "edge_ink_percent": 79.9,
+      "visible_colors": 10,
+      "palette_px": {
+        "#0b1026": 285,
+        "#292068": 132,
+        "#6741bd": 107,
+        "#38e0f5": 107,
+        "#a175ff": 83,
+        "#ed3996": 58,
+        "#ff7ab8": 31,
+        "#148aaf": 24,
+        "#ffffff": 23,
+        "#d9c0ff": 16
+      },
+      "green_test_px": 0,
+      "kind_accent": "#ff7ab8",
+      "accent_px": 31,
+      "green_spill_px": 0,
+      "sidecar_matches": true
+    },
+    "second_decoy": {
+      "file": "art/bakeoff/ui/cards/card_second_decoy-v1.png",
+      "name_ko": "두 번째 분신",
+      "kind": "character",
+      "bytes": 1333,
+      "sha256": "f604b8ca23f8b728f679a032ba5ca8ad3e4059d36a77da5674ace2c62efc7ea6",
+      "size": [
+        48,
+        48
+      ],
+      "mode": "RGBA",
+      "alpha_values": [
+        0,
+        255
+      ],
+      "bbox_xyxy": [
+        3,
+        9,
+        45,
+        38
+      ],
+      "margins_ltrb": [
+        3,
+        9,
+        3,
+        10
+      ],
+      "outer_3px_nonzero_alpha": 0,
+      "transparent_rgb_nonzero": 0,
+      "opaque_px": 867,
+      "ink_px": 246,
+      "edge_ink_percent": 93.18,
+      "visible_colors": 10,
+      "palette_px": {
+        "#0d1328": 246,
+        "#1c307b": 110,
+        "#aff6ff": 108,
+        "#395ee4": 75,
+        "#29c1ed": 70,
+        "#ff7ab8": 66,
+        "#fcdcb0": 58,
+        "#ffffff": 48,
+        "#086593": 47,
+        "#a11f69": 39
+      },
+      "green_test_px": 0,
+      "kind_accent": "#ff7ab8",
+      "accent_px": 66,
+      "green_spill_px": 0,
+      "sidecar_matches": true
+    },
+    "extended_magazine": {
+      "file": "art/bakeoff/ui/cards/card_extended_magazine-v1.png",
+      "name_ko": "확장 탄창",
+      "kind": "character",
+      "bytes": 1222,
+      "sha256": "63ef30686c653e4f151356c41c8b9ebe0a00cd9bb50ff640877b37f10ec4057a",
+      "size": [
+        48,
+        48
+      ],
+      "mode": "RGBA",
+      "alpha_values": [
+        0,
+        255
+      ],
+      "bbox_xyxy": [
+        3,
+        6,
+        45,
+        42
+      ],
+      "margins_ltrb": [
+        3,
+        6,
+        3,
+        6
+      ],
+      "outer_3px_nonzero_alpha": 0,
+      "transparent_rgb_nonzero": 0,
+      "opaque_px": 810,
+      "ink_px": 207,
+      "edge_ink_percent": 97.6,
+      "visible_colors": 10,
+      "palette_px": {
+        "#0d1328": 207,
+        "#e52f46": 157,
+        "#891630": 90,
+        "#ff7ab8": 85,
+        "#b7c0ca": 71,
+        "#fffaf0": 63,
+        "#c52074": 51,
+        "#525c76": 42,
+        "#f4c64e": 24,
+        "#b36022": 20
+      },
+      "green_test_px": 0,
+      "kind_accent": "#ff7ab8",
+      "accent_px": 85,
+      "green_spill_px": 0,
+      "sidecar_matches": true
+    }
+  },
+  "references": {
+    "power": {
+      "file": "smash-nine-prototype/assets/art/ui/card_power.png",
+      "name_ko": "힘",
+      "kind": "stat",
+      "bytes": 1585,
+      "sha256": "364ec79dc79d3cb3a4802060925605965e793eac7f954bf9884affb66d429230",
+      "size": [
+        48,
+        48
+      ],
+      "mode": "RGBA",
+      "alpha_values": [
+        0,
+        255
+      ],
+      "bbox_xyxy": [
+        3,
+        4,
+        45,
+        43
+      ],
+      "margins_ltrb": [
+        3,
+        4,
+        3,
+        5
+      ],
+      "outer_3px_nonzero_alpha": 0,
+      "transparent_rgb_nonzero": 0,
+      "opaque_px": 782,
+      "ink_px": 284,
+      "edge_ink_percent": 83.19,
+      "visible_colors": 9,
+      "palette_px": {
+        "#0d1328": 284,
+        "#657187": 122,
+        "#f2e9d4": 87,
+        "#b7c0ca": 73,
+        "#303b51": 69,
+        "#d43c24": 51,
+        "#8f251e": 46,
+        "#ffd36a": 26,
+        "#f08c24": 24
+      },
+      "green_test_px": 0
+    },
+    "vitality": {
+      "file": "smash-nine-prototype/assets/art/ui/card_vitality.png",
+      "name_ko": "활력",
+      "kind": "stat",
+      "bytes": 1243,
+      "sha256": "d2e7faca91cd4ea2f032a1ac5542a9eca5b67e61ecce479b36929bd15edef512",
+      "size": [
+        48,
+        48
+      ],
+      "mode": "RGBA",
+      "alpha_values": [
+        0,
+        255
+      ],
+      "bbox_xyxy": [
+        4,
+        3,
+        43,
+        45
+      ],
+      "margins_ltrb": [
+        4,
+        3,
+        5,
+        3
+      ],
+      "outer_3px_nonzero_alpha": 0,
+      "transparent_rgb_nonzero": 0,
+      "opaque_px": 854,
+      "ink_px": 302,
+      "edge_ink_percent": 93.37,
+      "visible_colors": 10,
+      "palette_px": {
+        "#0d1328": 302,
+        "#9e2034": 114,
+        "#e33d50": 106,
+        "#f4c64e": 95,
+        "#5a1527": 81,
+        "#244a35": 60,
+        "#ff776b": 28,
+        "#4d7b3c": 28,
+        "#fff3d1": 23,
+        "#9dbc4d": 17
+      },
+      "green_test_px": 28,
+      "intentional_green": "기존 활력의 잎 색 #4d7b3c"
+    },
+    "swiftness": {
+      "file": "smash-nine-prototype/assets/art/ui/card_swiftness.png",
+      "name_ko": "신속",
+      "kind": "stat",
+      "bytes": 1447,
+      "sha256": "793cf05af4ae7bc24e483394dfa15a41ad1a42ccecd28c2fd4f482102b77d9e5",
+      "size": [
+        48,
+        48
+      ],
+      "mode": "RGBA",
+      "alpha_values": [
+        0,
+        255
+      ],
+      "bbox_xyxy": [
+        3,
+        4,
+        45,
+        43
+      ],
+      "margins_ltrb": [
+        3,
+        4,
+        3,
+        5
+      ],
+      "outer_3px_nonzero_alpha": 0,
+      "transparent_rgb_nonzero": 0,
+      "opaque_px": 786,
+      "ink_px": 198,
+      "edge_ink_percent": 47.52,
+      "visible_colors": 9,
+      "palette_px": {
+        "#0d1632": 198,
+        "#ffffff": 135,
+        "#25c1e8": 118,
+        "#687993": 91,
+        "#a8b6c7": 82,
+        "#e9eef4": 69,
+        "#9be9f4": 55,
+        "#33445f": 25,
+        "#147cb0": 13
+      },
+      "green_test_px": 0
+    },
+    "anchor": {
+      "file": "smash-nine-prototype/assets/art/ui/card_anchor.png",
+      "name_ko": "닻",
+      "kind": "stat",
+      "bytes": 1355,
+      "sha256": "ae3246ee86a8d1243e64223526704901c37c03bb36360ceac49e796d22a1a040",
+      "size": [
+        48,
+        48
+      ],
+      "mode": "RGBA",
+      "alpha_values": [
+        0,
+        255
+      ],
+      "bbox_xyxy": [
+        7,
+        3,
+        40,
+        45
+      ],
+      "margins_ltrb": [
+        7,
+        3,
+        8,
+        3
+      ],
+      "outer_3px_nonzero_alpha": 0,
+      "transparent_rgb_nonzero": 0,
+      "opaque_px": 660,
+      "ink_px": 286,
+      "edge_ink_percent": 80.16,
+      "visible_colors": 9,
+      "palette_px": {
+        "#0b1026": 286,
+        "#273247": 101,
+        "#4a586d": 66,
+        "#b8c3ce": 55,
+        "#eaf5f4": 47,
+        "#78879a": 42,
+        "#4a43c5": 37,
+        "#4cbad3": 13,
+        "#20256e": 13
+      },
+      "green_test_px": 0
+    },
+    "last_stand": {
+      "file": "smash-nine-prototype/assets/art/ui/card_last_stand.png",
+      "name_ko": "최후의 저항",
+      "kind": "stat",
+      "bytes": 1497,
+      "sha256": "d6388e9055a4a535957662d257a73679e6e83585bc9efa462402f4b709e3ada4",
+      "size": [
+        48,
+        48
+      ],
+      "mode": "RGBA",
+      "alpha_values": [
+        0,
+        255
+      ],
+      "bbox_xyxy": [
+        9,
+        3,
+        38,
+        45
+      ],
+      "margins_ltrb": [
+        9,
+        3,
+        10,
+        3
+      ],
+      "outer_3px_nonzero_alpha": 0,
+      "transparent_rgb_nonzero": 0,
+      "opaque_px": 761,
+      "ink_px": 186,
+      "edge_ink_percent": 46.03,
+      "visible_colors": 9,
+      "palette_px": {
+        "#30384e": 215,
+        "#0c1027": 186,
+        "#535e72": 114,
+        "#58208c": 69,
+        "#7e8999": 56,
+        "#bbc4ce": 33,
+        "#9a2fc5": 32,
+        "#e34bd3": 29,
+        "#fff0fa": 27
+      },
+      "green_test_px": 0
+    },
+    "sky_step": {
+      "file": "smash-nine-prototype/assets/art/ui/card_sky_step.png",
+      "name_ko": "공중 도약",
+      "kind": "action",
+      "bytes": 1214,
+      "sha256": "96dcc6eb453a0760b25411d29ba09afe340c68031fd7edfb43c13cf2a5433064",
+      "size": [
+        48,
+        48
+      ],
+      "mode": "RGBA",
+      "alpha_values": [
+        0,
+        255
+      ],
+      "bbox_xyxy": [
+        4,
+        3,
+        43,
+        45
+      ],
+      "margins_ltrb": [
+        4,
+        3,
+        5,
+        3
+      ],
+      "outer_3px_nonzero_alpha": 0,
+      "transparent_rgb_nonzero": 0,
+      "opaque_px": 879,
+      "ink_px": 242,
+      "edge_ink_percent": 81.78,
+      "visible_colors": 8,
+      "palette_px": {
+        "#0d1531": 242,
+        "#a7e8f5": 239,
+        "#ffffff": 216,
+        "#53b9e5": 116,
+        "#eaf7f8": 51,
+        "#287dbf": 7,
+        "#8e7cc7": 6,
+        "#49367b": 2
+      },
+      "green_test_px": 0
+    }
+  },
+  "pair_columns": [
+    "a",
+    "b",
+    "silhouette_iou",
+    "rgb_cosine"
+  ],
+  "pair_values": [
+    [
+      "power",
+      "vitality",
+      0.34098,
+      0.48626
+    ],
+    [
+      "power",
+      "swiftness",
+      0.39875,
+      0.5175
+    ],
+    [
+      "power",
+      "anchor",
+      0.26159,
+      0.36233
+    ],
+    [
+      "power",
+      "last_stand",
+      0.33247,
+      0.45999
+    ],
+    [
+      "power",
+      "sky_step",
+      0.39346,
+      0.58917
+    ],
+    [
+      "power",
+      "air_dash",
+      0.39231,
+      0.5247
+    ],
+    [
+      "power",
+      "meteor_landing",
+      0.43324,
+      0.49035
+    ],
+    [
+      "power",
+      "riposte",
+      0.40034,
+      0.56119
+    ],
+    [
+      "power",
+      "soul_drain",
+      0.28533,
+      0.33043
+    ],
+    [
+      "power",
+      "last_flame",
+      0.38428,
+      0.49253
+    ],
+    [
+      "power",
+      "chaser",
+      0.45464,
+      0.5439
+    ],
+    [
+      "power",
+      "hunter",
+      0.48205,
+      0.69374
+    ],
+    [
+      "power",
+      "overcharge",
+      0.40981,
+      0.50115
+    ],
+    [
+      "power",
+      "second_wingbeat",
+      0.42478,
+      0.55311
+    ],
+    [
+      "power",
+      "twin_stars",
+      0.43719,
+      0.61114
+    ],
+    [
+      "power",
+      "deep_gravity",
+      0.45583,
+      0.50655
+    ],
+    [
+      "power",
+      "second_decoy",
+      0.44776,
+      0.57586
+    ],
+    [
+      "power",
+      "extended_magazine",
+      0.38918,
+      0.48841
+    ],
+    [
+      "vitality",
+      "swiftness",
+      0.53128,
+      0.6402
+    ],
+    [
+      "vitality",
+      "anchor",
+      0.587,
+      0.65155
+    ],
+    [
+      "vitality",
+      "last_stand",
+      0.67879,
+      0.74558
+    ],
+    [
+      "vitality",
+      "sky_step",
+      0.44176,
+      0.59089
+    ],
+    [
+      "vitality",
+      "air_dash",
+      0.63984,
+      0.64574
+    ],
+    [
+      "vitality",
+      "meteor_landing",
+      0.47059,
+      0.62753
+    ],
+    [
+      "vitality",
+      "riposte",
+      0.51373,
+      0.63225
+    ],
+    [
+      "vitality",
+      "soul_drain",
+      0.4897,
+      0.51638
+    ],
+    [
+      "vitality",
+      "last_flame",
+      0.59021,
+      0.75972
+    ],
+    [
+      "vitality",
+      "chaser",
+      0.38991,
+      0.53515
+    ],
+    [
+      "vitality",
+      "hunter",
+      0.5302,
+      0.6455
+    ],
+    [
+      "vitality",
+      "overcharge",
+      0.49511,
+      0.57615
+    ],
+    [
+      "vitality",
+      "second_wingbeat",
+      0.54738,
+      0.64433
+    ],
+    [
+      "vitality",
+      "twin_stars",
+      0.4455,
+      0.66568
+    ],
+    [
+      "vitality",
+      "deep_gravity",
+      0.62725,
+      0.57064
+    ],
+    [
+      "vitality",
+      "second_decoy",
+      0.50569,
+      0.50938
+    ],
+    [
+      "vitality",
+      "extended_magazine",
+      0.63458,
+      0.77629
+    ],
+    [
+      "swiftness",
+      "anchor",
+      0.43738,
+      0.6924
+    ],
+    [
+      "swiftness",
+      "last_stand",
+      0.5137,
+      0.78331
+    ],
+    [
+      "swiftness",
+      "sky_step",
+      0.39447,
+      0.6083
+    ],
+    [
+      "swiftness",
+      "air_dash",
+      0.48904,
+      0.69646
+    ],
+    [
+      "swiftness",
+      "meteor_landing",
+      0.43688,
+      0.56191
+    ],
+    [
+      "swiftness",
+      "riposte",
+      0.43695,
+      0.64367
+    ],
+    [
+      "swiftness",
+      "soul_drain",
+      0.40232,
+      0.60982
+    ],
+    [
+      "swiftness",
+      "last_flame",
+      0.50473,
+      0.6347
+    ],
+    [
+      "swiftness",
+      "chaser",
+      0.33981,
+      0.54881
+    ],
+    [
+      "swiftness",
+      "hunter",
+      0.44668,
+      0.69239
+    ],
+    [
+      "swiftness",
+      "overcharge",
+      0.52552,
+      0.75589
+    ],
+    [
+      "swiftness",
+      "second_wingbeat",
+      0.44753,
+      0.57293
+    ],
+    [
+      "swiftness",
+      "twin_stars",
+      0.4747,
+      0.65359
+    ],
+    [
+      "swiftness",
+      "deep_gravity",
+      0.53961,
+      0.65013
+    ],
+    [
+      "swiftness",
+      "second_decoy",
+      0.49188,
+      0.60521
+    ],
+    [
+      "swiftness",
+      "extended_magazine",
+      0.52874,
+      0.6881
+    ],
+    [
+      "anchor",
+      "last_stand",
+      0.60747,
+      0.78684
+    ],
+    [
+      "anchor",
+      "sky_step",
+      0.45463,
+      0.70534
+    ],
+    [
+      "anchor",
+      "air_dash",
+      0.4668,
+      0.6368
+    ],
+    [
+      "anchor",
+      "meteor_landing",
+      0.38799,
+      0.48795
+    ],
+    [
+      "anchor",
+      "riposte",
+      0.40408,
+      0.58413
+    ],
+    [
+      "anchor",
+      "soul_drain",
+      0.49099,
+      0.66401
+    ],
+    [
+      "anchor",
+      "last_flame",
+      0.50205,
+      0.57812
+    ],
+    [
+      "anchor",
+      "chaser",
+      0.34248,
+      0.55223
+    ],
+    [
+      "anchor",
+      "hunter",
+      0.43165,
+      0.6345
+    ],
+    [
+      "anchor",
+      "overcharge",
+      0.488,
+      0.68619
+    ],
+    [
+      "anchor",
+      "second_wingbeat",
+      0.37523,
+      0.54841
+    ],
+    [
+      "anchor",
+      "twin_stars",
+      0.3554,
+      0.47416
+    ],
+    [
+      "anchor",
+      "deep_gravity",
+      0.46449,
+      0.6607
+    ],
+    [
+      "anchor",
+      "second_decoy",
+      0.35492,
+      0.50194
+    ],
+    [
+      "anchor",
+      "extended_magazine",
+      0.48185,
+      0.64323
+    ],
+    [
+      "last_stand",
+      "sky_step",
+      0.50459,
+      0.7128
+    ],
+    [
+      "last_stand",
+      "air_dash",
+      0.5911,
+      0.72082
+    ],
+    [
+      "last_stand",
+      "meteor_landing",
+      0.51165,
+      0.56262
+    ],
+    [
+      "last_stand",
+      "riposte",
+      0.49768,
+      0.63902
+    ],
+    [
+      "last_stand",
+      "soul_drain",
+      0.60292,
+      0.70605
+    ],
+    [
+      "last_stand",
+      "last_flame",
+      0.62241,
+      0.72384
+    ],
+    [
+      "last_stand",
+      "chaser",
+      0.43058,
+      0.5963
+    ],
+    [
+      "last_stand",
+      "hunter",
+      0.46057,
+      0.68742
+    ],
+    [
+      "last_stand",
+      "overcharge",
+      0.56244,
+      0.72178
+    ],
+    [
+      "last_stand",
+      "second_wingbeat",
+      0.43024,
+      0.52112
+    ],
+    [
+      "last_stand",
+      "twin_stars",
+      0.44501,
+      0.64074
+    ],
+    [
+      "last_stand",
+      "deep_gravity",
+      0.55545,
+      0.64969
+    ],
+    [
+      "last_stand",
+      "second_decoy",
+      0.41565,
+      0.50242
+    ],
+    [
+      "last_stand",
+      "extended_magazine",
+      0.59008,
+      0.72132
+    ],
+    [
+      "sky_step",
+      "air_dash",
+      0.41574,
+      0.58442
+    ],
+    [
+      "sky_step",
+      "meteor_landing",
+      0.4219,
+      0.45661
+    ],
+    [
+      "sky_step",
+      "riposte",
+      0.50914,
+      0.66872
+    ],
+    [
+      "sky_step",
+      "soul_drain",
+      0.46395,
+      0.66479
+    ],
+    [
+      "sky_step",
+      "last_flame",
+      0.50987,
+      0.57152
+    ],
+    [
+      "sky_step",
+      "chaser",
+      0.35683,
+      0.51953
+    ],
+    [
+      "sky_step",
+      "hunter",
+      0.4776,
+      0.72695
+    ],
+    [
+      "sky_step",
+      "overcharge",
+      0.50529,
+      0.65333
+    ],
+    [
+      "sky_step",
+      "second_wingbeat",
+      0.38443,
+      0.52929
+    ],
+    [
+      "sky_step",
+      "twin_stars",
+      0.37411,
+      0.51275
+    ],
+    [
+      "sky_step",
+      "deep_gravity",
+      0.47881,
+      0.59414
+    ],
+    [
+      "sky_step",
+      "second_decoy",
+      0.39792,
+      0.55032
+    ],
+    [
+      "sky_step",
+      "extended_magazine",
+      0.42411,
+      0.57347
+    ],
+    [
+      "air_dash",
+      "meteor_landing",
+      0.4569,
+      0.46787
+    ],
+    [
+      "air_dash",
+      "riposte",
+      0.46278,
+      0.62277
+    ],
+    [
+      "air_dash",
+      "soul_drain",
+      0.42857,
+      0.55765
+    ],
+    [
+      "air_dash",
+      "last_flame",
+      0.511,
+      0.52045
+    ],
+    [
+      "air_dash",
+      "chaser",
+      0.40744,
+      0.55688
+    ],
+    [
+      "air_dash",
+      "hunter",
+      0.4941,
+      0.69521
+    ],
+    [
+      "air_dash",
+      "overcharge",
+      0.47698,
+      0.55294
+    ],
+    [
+      "air_dash",
+      "second_wingbeat",
+      0.48107,
+      0.57668
+    ],
+    [
+      "air_dash",
+      "twin_stars",
+      0.46014,
+      0.63939
+    ],
+    [
+      "air_dash",
+      "deep_gravity",
+      0.57733,
+      0.62136
+    ],
+    [
+      "air_dash",
+      "second_decoy",
+      0.53408,
+      0.62335
+    ],
+    [
+      "air_dash",
+      "extended_magazine",
+      0.55186,
+      0.59983
+    ],
+    [
+      "meteor_landing",
+      "riposte",
+      0.45463,
+      0.50887
+    ],
+    [
+      "meteor_landing",
+      "soul_drain",
+      0.38783,
+      0.45263
+    ],
+    [
+      "meteor_landing",
+      "last_flame",
+      0.55394,
+      0.80598
+    ],
+    [
+      "meteor_landing",
+      "chaser",
+      0.52565,
+      0.62537
+    ],
+    [
+      "meteor_landing",
+      "hunter",
+      0.44909,
+      0.53286
+    ],
+    [
+      "meteor_landing",
+      "overcharge",
+      0.4513,
+      0.56596
+    ],
+    [
+      "meteor_landing",
+      "second_wingbeat",
+      0.43336,
+      0.54916
+    ],
+    [
+      "meteor_landing",
+      "twin_stars",
+      0.46116,
+      0.63689
+    ],
+    [
+      "meteor_landing",
+      "deep_gravity",
+      0.50407,
+      0.44508
+    ],
+    [
+      "meteor_landing",
+      "second_decoy",
+      0.41052,
+      0.45705
+    ],
+    [
+      "meteor_landing",
+      "extended_magazine",
+      0.49813,
+      0.63488
+    ],
+    [
+      "riposte",
+      "soul_drain",
+      0.39358,
+      0.44731
+    ],
+    [
+      "riposte",
+      "last_flame",
+      0.46079,
+      0.57536
+    ],
+    [
+      "riposte",
+      "chaser",
+      0.516,
+      0.70489
+    ],
+    [
+      "riposte",
+      "hunter",
+      0.50568,
+      0.69296
+    ],
+    [
+      "riposte",
+      "overcharge",
+      0.46475,
+      0.56663
+    ],
+    [
+      "riposte",
+      "second_wingbeat",
+      0.46603,
+      0.59504
+    ],
+    [
+      "riposte",
+      "twin_stars",
+      0.51239,
+      0.646
+    ],
+    [
+      "riposte",
+      "deep_gravity",
+      0.61142,
+      0.61815
+    ],
+    [
+      "riposte",
+      "second_decoy",
+      0.53613,
+      0.59101
+    ],
+    [
+      "riposte",
+      "extended_magazine",
+      0.52893,
+      0.59986
+    ],
+    [
+      "soul_drain",
+      "last_flame",
+      0.5155,
+      0.52992
+    ],
+    [
+      "soul_drain",
+      "chaser",
+      0.27281,
+      0.35267
+    ],
+    [
+      "soul_drain",
+      "hunter",
+      0.43004,
+      0.56332
+    ],
+    [
+      "soul_drain",
+      "overcharge",
+      0.5623,
+      0.68409
+    ],
+    [
+      "soul_drain",
+      "second_wingbeat",
+      0.25273,
+      0.32106
+    ],
+    [
+      "soul_drain",
+      "twin_stars",
+      0.34577,
+      0.40522
+    ],
+    [
+      "soul_drain",
+      "deep_gravity",
+      0.39599,
+      0.44743
+    ],
+    [
+      "soul_drain",
+      "second_decoy",
+      0.26216,
+      0.33197
+    ],
+    [
+      "soul_drain",
+      "extended_magazine",
+      0.39057,
+      0.47212
+    ],
+    [
+      "last_flame",
+      "chaser",
+      0.41586,
+      0.58441
+    ],
+    [
+      "last_flame",
+      "hunter",
+      0.47703,
+      0.56984
+    ],
+    [
+      "last_flame",
+      "overcharge",
+      0.54451,
+      0.63575
+    ],
+    [
+      "last_flame",
+      "second_wingbeat",
+      0.4158,
+      0.53614
+    ],
+    [
+      "last_flame",
+      "twin_stars",
+      0.4623,
+      0.69371
+    ],
+    [
+      "last_flame",
+      "deep_gravity",
+      0.5468,
+      0.47843
+    ],
+    [
+      "last_flame",
+      "second_decoy",
+      0.40809,
+      0.43181
+    ],
+    [
+      "last_flame",
+      "extended_magazine",
+      0.53181,
+      0.70351
+    ],
+    [
+      "chaser",
+      "hunter",
+      0.41667,
+      0.59638
+    ],
+    [
+      "chaser",
+      "overcharge",
+      0.36106,
+      0.50218
+    ],
+    [
+      "chaser",
+      "second_wingbeat",
+      0.38512,
+      0.49892
+    ],
+    [
+      "chaser",
+      "twin_stars",
+      0.47345,
+      0.65057
+    ],
+    [
+      "chaser",
+      "deep_gravity",
+      0.52092,
+      0.55453
+    ],
+    [
+      "chaser",
+      "second_decoy",
+      0.41613,
+      0.48158
+    ],
+    [
+      "chaser",
+      "extended_magazine",
+      0.47543,
+      0.54854
+    ],
+    [
+      "hunter",
+      "overcharge",
+      0.44919,
+      0.58185
+    ],
+    [
+      "hunter",
+      "second_wingbeat",
+      0.47565,
+      0.65216
+    ],
+    [
+      "hunter",
+      "twin_stars",
+      0.43256,
+      0.64663
+    ],
+    [
+      "hunter",
+      "deep_gravity",
+      0.49698,
+      0.5994
+    ],
+    [
+      "hunter",
+      "second_decoy",
+      0.47494,
+      0.63736
+    ],
+    [
+      "hunter",
+      "extended_magazine",
+      0.4651,
+      0.60118
+    ],
+    [
+      "overcharge",
+      "second_wingbeat",
+      0.31742,
+      0.43232
+    ],
+    [
+      "overcharge",
+      "twin_stars",
+      0.44135,
+      0.58545
+    ],
+    [
+      "overcharge",
+      "deep_gravity",
+      0.49779,
+      0.55182
+    ],
+    [
+      "overcharge",
+      "second_decoy",
+      0.35926,
+      0.42163
+    ],
+    [
+      "overcharge",
+      "extended_magazine",
+      0.45859,
+      0.60319
+    ],
+    [
+      "second_wingbeat",
+      "twin_stars",
+      0.41816,
+      0.58128
+    ],
+    [
+      "second_wingbeat",
+      "deep_gravity",
+      0.56273,
+      0.64932
+    ],
+    [
+      "second_wingbeat",
+      "second_decoy",
+      0.62824,
+      0.78126
+    ],
+    [
+      "second_wingbeat",
+      "extended_magazine",
+      0.49863,
+      0.60343
+    ],
+    [
+      "twin_stars",
+      "deep_gravity",
+      0.51877,
+      0.55182
+    ],
+    [
+      "twin_stars",
+      "second_decoy",
+      0.4592,
+      0.54632
+    ],
+    [
+      "twin_stars",
+      "extended_magazine",
+      0.48397,
+      0.64704
+    ],
+    [
+      "deep_gravity",
+      "second_decoy",
+      0.62114,
+      0.73986
+    ],
+    [
+      "deep_gravity",
+      "extended_magazine",
+      0.69464,
+      0.72838
+    ],
+    [
+      "second_decoy",
+      "extended_magazine",
+      0.51765,
+      0.59134
+    ]
+  ]
+}

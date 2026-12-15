@@ -1,0 +1,405 @@
+{
+  "candidate": "art/bakeoff/jupi/jupi-hurt-v1.png",
+  "candidate_sha256": "ed1797bd4bb66d92931552935f55c9af681b956d54105d79b7d1d7959685c6a5",
+  "anchor": "art/bakeoff/newchar-2026-11-26/jupi/2/jupi-idle-2.png:0",
+  "anchor_sha256": "1410456e569b46347348ed3646a2287345e1fd8bd1e58bacdc5f2faf58a8bfe5",
+  "anchor_interior_detail": 136.26,
+  "source": "art/raw/jupi-100b-fix/costume.png",
+  "source_sha256": "1a3961cd64e2e43e474c36c0a73800c39bf8a0f6827f08ac9645aec09758ba76",
+  "source_cell_px": [
+    724,
+    724
+  ],
+  "summary": {
+    "frames": 3,
+    "fps": 12,
+    "loop": false,
+    "strip_px": [
+      384,
+      128
+    ],
+    "cell_px": [
+      128,
+      128
+    ],
+    "feet_y": 120,
+    "factor": 0.173,
+    "shared_source_anchor_x": 346.25,
+    "head_scale_median": 1.0,
+    "head_scale_trusted_frames": 1,
+    "head_scale_use_4x_crops": true,
+    "max_boot_movement_px": 0.0,
+    "max_sole_row_movement_px": 1.0,
+    "detail_min_percent": 97.8,
+    "detail_mean_percent": 99.28,
+    "min_margin_px": 7,
+    "border_px": 0,
+    "spill_px": 0,
+    "alpha_values": [
+      0,
+      255
+    ],
+    "binary_alpha": true
+  },
+  "normalization": {
+    "tool": "tools/sprite_pipeline/normalize.py",
+    "args": [
+      "--sheet",
+      "art/raw/jupi-100b-fix/costume.png",
+      "--grid",
+      "3x1",
+      "--cell",
+      "128",
+      "--bg",
+      "#00ff00",
+      "--ground-all",
+      "--feet-y",
+      "120",
+      "--scale-by",
+      "fixed:0.173",
+      "--resample",
+      "lanczos",
+      "--sharpen",
+      "60",
+      "--despill",
+      "auto",
+      "--palette",
+      "none"
+    ],
+    "source_torso_x": [
+      367.0,
+      329.0,
+      346.25
+    ],
+    "fixed_source_anchor_x": 346.25,
+    "method": "one horizontal source x, median of all three torso coordinates, substituted once in normalize.torso_anchor_x (ART-96b); no per-frame offsets; three active cells of six-column output copied as one rectangle",
+    "offset_x": 0,
+    "ground_all": true,
+    "scale_factor": 0.173,
+    "raw_padded_strip": "art/raw/jupi-100b-fix/preview.png"
+  },
+  "head_scale": {
+    "args": [
+      "tools/sprite_pipeline/head_scale.py",
+      "--anchor",
+      "art/bakeoff/newchar-2026-11-26/jupi/2/jupi-idle-2.png:0",
+      "--sheet",
+      "art/raw/jupi-100b-fix/preview.png",
+      "--frames",
+      "3",
+      "--factor",
+      "0.173"
+    ],
+    "min_score": 0.6,
+    "sheet": "art/raw/jupi-100b-fix/preview.png",
+    "frames": [
+      {
+        "scale": 0.6,
+        "score": 0.372,
+        "trusted": false,
+        "face_centre_xy": [
+          75.494,
+          48.435
+        ]
+      },
+      {
+        "scale": 0.72,
+        "score": 0.492,
+        "trusted": false,
+        "face_centre_xy": [
+          67.159,
+          55.262
+        ]
+      },
+      {
+        "scale": 1.0,
+        "score": 0.643,
+        "trusted": true,
+        "face_centre_xy": [
+          82.77,
+          54.361
+        ]
+      }
+    ],
+    "median": 1.0,
+    "used": 1,
+    "head_matched_factor": 0.173,
+    "acceptance": "F3만 점수 0.6 이상. 기준과 세 장을 같은 4배로 확대하고 머리와 북을 함께 잘라 크기를 대조했다."
+  },
+  "frames": [
+    {
+      "index": 0,
+      "source": "art/raw/jupi-100b-fix/costume.png#0,0",
+      "bbox": [
+        25,
+        16,
+        107,
+        121
+      ],
+      "body_height": 105,
+      "body_width": 82,
+      "area": 4811,
+      "bottom": 120,
+      "lift": 0,
+      "expected_lift": 0,
+      "interior_detail": 135.91,
+      "colour_count": 3799,
+      "remaining_spill_pixels": 0,
+      "palette_violations_before_map": 0,
+      "palette_violations": 0,
+      "alpha_values": [
+        0,
+        255
+      ],
+      "alpha_binary": true,
+      "border_clear": true,
+      "margin": {
+        "left": 25,
+        "top": 16,
+        "right": 21,
+        "bottom": 7,
+        "minimum": 7,
+        "has_4px_margin": true
+      },
+      "dropped_components": [],
+      "dropped_component_pixels": 0,
+      "frame": 1,
+      "border_px": 0,
+      "detail_anchor_percent": 99.74,
+      "head_match": {
+        "scale": 0.6,
+        "score": 0.372,
+        "trusted": false,
+        "face_centre_xy": [
+          75.494,
+          48.435
+        ]
+      },
+      "isolated_under_10px": 0
+    },
+    {
+      "index": 1,
+      "source": "art/raw/jupi-100b-fix/costume.png#1,0",
+      "bbox": [
+        14,
+        17,
+        97,
+        121
+      ],
+      "body_height": 104,
+      "body_width": 83,
+      "area": 4550,
+      "bottom": 120,
+      "lift": 0,
+      "expected_lift": 0,
+      "interior_detail": 136.65,
+      "colour_count": 3653,
+      "remaining_spill_pixels": 0,
+      "palette_violations_before_map": 0,
+      "palette_violations": 0,
+      "alpha_values": [
+        0,
+        255
+      ],
+      "alpha_binary": true,
+      "border_clear": true,
+      "margin": {
+        "left": 14,
+        "top": 17,
+        "right": 31,
+        "bottom": 7,
+        "minimum": 7,
+        "has_4px_margin": true
+      },
+      "dropped_components": [],
+      "dropped_component_pixels": 0,
+      "frame": 2,
+      "border_px": 0,
+      "detail_anchor_percent": 100.29,
+      "head_match": {
+        "scale": 0.72,
+        "score": 0.492,
+        "trusted": false,
+        "face_centre_xy": [
+          67.159,
+          55.262
+        ]
+      },
+      "isolated_under_10px": 0
+    },
+    {
+      "index": 2,
+      "source": "art/raw/jupi-100b-fix/costume.png#2,0",
+      "bbox": [
+        25,
+        16,
+        100,
+        121
+      ],
+      "body_height": 105,
+      "body_width": 75,
+      "area": 4545,
+      "bottom": 120,
+      "lift": 0,
+      "expected_lift": 0,
+      "interior_detail": 133.26,
+      "colour_count": 3615,
+      "remaining_spill_pixels": 0,
+      "palette_violations_before_map": 0,
+      "palette_violations": 0,
+      "alpha_values": [
+        0,
+        255
+      ],
+      "alpha_binary": true,
+      "border_clear": true,
+      "margin": {
+        "left": 25,
+        "top": 16,
+        "right": 28,
+        "bottom": 7,
+        "minimum": 7,
+        "has_4px_margin": true
+      },
+      "dropped_components": [],
+      "dropped_component_pixels": 0,
+      "frame": 3,
+      "border_px": 0,
+      "detail_anchor_percent": 97.8,
+      "head_match": {
+        "scale": 1.0,
+        "score": 0.643,
+        "trusted": true,
+        "face_centre_xy": [
+          82.77,
+          54.361
+        ]
+      },
+      "isolated_under_10px": 0
+    }
+  ],
+  "feet": "feet.json",
+  "comparison": "hurt-board-4x.png",
+  "review_4x": {
+    "board_size": [
+      2100,
+      1016
+    ],
+    "nearest_neighbour_scale": 4,
+    "full_views_xywh": [
+      [
+        20,
+        158,
+        512,
+        512
+      ],
+      [
+        536,
+        158,
+        512,
+        512
+      ],
+      [
+        1052,
+        158,
+        512,
+        512
+      ],
+      [
+        1568,
+        158,
+        512,
+        512
+      ]
+    ],
+    "order": [
+      "anchor",
+      "F1",
+      "F2",
+      "F3"
+    ],
+    "head_crop_xywh_px": [
+      [
+        22,
+        23,
+        82,
+        52
+      ],
+      [
+        18,
+        14,
+        82,
+        52
+      ],
+      [
+        13,
+        15,
+        82,
+        52
+      ],
+      [
+        22,
+        14,
+        82,
+        52
+      ]
+    ],
+    "boot_crop_xywh_px": [
+      48,
+      103,
+      41,
+      19
+    ]
+  },
+  "drum_face_check": {
+    "method": "각 북 고리 안에서 R>226, G>207, B>166을 모두 만족하는 밝은 픽셀의 상하좌우 연결 영역 중 3px 이상을 세고 4배로 대조했다. 좌표 끝값은 제외한다.",
+    "xyxy": [
+      [
+        24,
+        24,
+        47,
+        43
+      ],
+      [
+        13,
+        24,
+        36,
+        43
+      ],
+      [
+        24,
+        24,
+        47,
+        43
+      ]
+    ],
+    "component_area_px_ascending": [
+      [
+        12,
+        13,
+        15,
+        15,
+        15
+      ],
+      [
+        14,
+        14,
+        15,
+        15,
+        16
+      ],
+      [
+        13,
+        14,
+        15,
+        15,
+        16
+      ]
+    ],
+    "count": [
+      5,
+      5,
+      5
+    ]
+  }
+}

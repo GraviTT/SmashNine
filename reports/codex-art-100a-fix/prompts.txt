@@ -1,0 +1,19 @@
+유피 승리 동작 · 내장 ImageGen 1회
+입력 1   art/bakeoff/newchar-2026-11-26/jupi/2/jupi-idle-2.png
+입력 2   art/raw/jupi-100a-fix/layout.png
+출력     art/raw/jupi-100a-fix/victory-1.png
+
+두 번째 입력은 자리 맞춤용 참고판이다. 144×144 칸에 기준 대기 그림 전체를 (10, −1)에 놓고 3열 2행으로 배치했다. 초록 배경에 최근접 방식으로 4배 확대했다. 결과물 여섯 장은 모두 새로 생성한 원화에서 가져왔다.
+
+사용한 요청 원문
+
+Use case: identity-preserve. Production pixel art sprite sheet for the original game character Jupi. Image 1 is the character and outfit reference. Image 2 is the EXACT registration layout to edit. Return only the full landscape 3:2 sheet, 3 columns x 2 rows of equal square cells, same six full-body sprites on solid pure #00FF00 chroma green as Image 2, NO grid lines or text. Keep the exact scale, position, framing and identical stance from Image 2. This is a short victory animation in six distinct drawings. Animate only her arms, long staff, expression and trailing cords. Freeze the camera, legs, feet and hips in Image 2's positions in all six drawings. EACH CHARACTER'S WHITE BOOTS STAY PLANTED, identical pixels of the floor, no steps. Preserve the green space even when the staff extends to one side. Never recenter to account for the staff.
+Her hand twirls the entire long, thin black-and-gold staff like a baton in a big sweeping arc at her side, catches it straight upright and plants its base. Exactly ONE staff, a single straight shaft taller than she is with a small GOLDEN CIRCLE OF EXACTLY FIVE tiny ivory thunder drum faces and two gold tassels on one end, pointed ferrule on the other. Keep this five-drum ornament clearly visible facing the camera in ALL six, and entirely inside its own cell. One hand on shaft. Keep her face unobstructed at all times.
+Poses reading left to right:
+Top left 1: start like Image 2, eyes open, relaxed, wrist starting to lift the staff from vertical on viewer left.
+Top middle 2: swing the five-drum end diagonally UP LEFT at 10 o'clock, bottom of shaft angles down toward her skirt, free hand opens.
+Top right 3: twirl the drum end horizontally OUT LEFT at 9 o'clock, across her waist below her chin, free hand beginning to rise.
+Bottom left 4: rotate the drum end DOWN LEFT to 7 o'clock, by her side and above floor, opposite tip goes up BEHIND her shoulder. Lift wrist, start smiling.
+Bottom middle 5: staff whips back up to a steep, nearly upright raised catch on viewer left, end still well above ground, joyful smile, free fist raised.
+Bottom right 6: strongly PLANT staff perfectly vertical on viewer left with the base resting level with boot soles, cheerful wide open-mouth beaming smile with happy squeezed-shut eyes and raised free fist at shoulder height. Keep same stance.
+Reproduce exactly the finely shaded chibi JRPG sprite detail, dark outline, head size and 2.5-head proportions. Glossy charcoal black bob, short side braid and yellow tie, amber eyes, white wide-sleeve ceremonial outfit, dark bodice, gold-yellow bows, belt cords and tassels, charcoal tights and small white boots with gold ties. Crisply delineated small clusters of pixels with high contrast. No magic, lightning, sparks, glow, speed lines, shadows, floor line, clouds, extra objects, color gradients on green, grid or dividers. No element touches the edges or an adjacent cell.

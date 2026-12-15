@@ -1,0 +1,578 @@
+{
+  "victory": {
+    "status": "후보 검증 완료",
+    "delivered": true,
+    "strip": "art/bakeoff/jupi/jupi-victory-v1.png",
+    "strip_sha256": "7b3d77324878f686b940f90e5e5ab9cc4579f927b0547b9a16f1afbdc8e6af39",
+    "source": "art/raw/jupi-100a-fix/victory-1.png",
+    "source_sha256": "d850b7309fae2590d747e7994b179e6b777d8786ba8ae04af1424164ff700f4f",
+    "anchor_sha256": "1410456e569b46347348ed3646a2287345e1fd8bd1e58bacdc5f2faf58a8bfe5",
+    "generation_count": 1,
+    "size": [
+      1152,
+      192
+    ],
+    "cell": 192,
+    "feet": 152,
+    "frames": 6,
+    "fps": 8,
+    "loop": false,
+    "grid": [
+      3,
+      2
+    ],
+    "factor": 0.283,
+    "fixed_source_anchor_x": 263.1111111111111,
+    "horizontal_anchor_formula": "(64 + 10) × 512 / 144 → x=96",
+    "settings": {
+      "resample": "lanczos",
+      "sharpen": 60,
+      "palette": "none",
+      "despill": "auto",
+      "bg": "#00ff00",
+      "ground_all": true,
+      "offset_x": 0
+    },
+    "head_scale": 1.0,
+    "head_check": {
+      "sheet": "art/bakeoff/jupi/jupi-victory-v1.png",
+      "frames": [
+        {
+          "scale": 1.0,
+          "score": 0.901
+        },
+        {
+          "scale": 1.02,
+          "score": 0.896
+        },
+        {
+          "scale": 1.0,
+          "score": 0.937
+        },
+        {
+          "scale": 1.0,
+          "score": 0.927
+        },
+        {
+          "scale": 1.0,
+          "score": 0.889
+        },
+        {
+          "scale": 1.0,
+          "score": 0.774
+        }
+      ],
+      "median": 1.0,
+      "used": 6,
+      "head_matched_factor": 0.283,
+      "anchor": "art/bakeoff/newchar-2026-11-26/jupi/2/jupi-idle-2.png:0",
+      "min_score": 0.6
+    },
+    "detail": {
+      "anchor": 136.26,
+      "mean_percent": 101.413,
+      "min_percent": 98.694,
+      "max_percent": 103.978,
+      "mean_ratio": 1.014127
+    },
+    "margin_min": 24,
+    "border_px": 0,
+    "spill": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "alpha_binary": true,
+    "max_boot_dx": 0.0,
+    "boot_neighbour_dx": [
+      [
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0
+      ]
+    ],
+    "planted_boot_centres": [
+      [
+        89.5,
+        109.5
+      ],
+      [
+        89.5,
+        109.5
+      ],
+      [
+        89.5,
+        109.5
+      ],
+      [
+        89.5,
+        109.5
+      ],
+      [
+        89.5,
+        109.5
+      ],
+      [
+        89.5,
+        109.5
+      ]
+    ],
+    "drum_count_visual": [
+      5,
+      5,
+      5,
+      5,
+      5,
+      5
+    ],
+    "drum_check": "각 고리에서 R≥210, G≥185, B≥135인 불투명 픽셀의 상하좌우 연결 덩어리 중 넓이 4px 이상을 셌다. 밝은 북면을 확인하는 보조 지표다.",
+    "frames_metrics": [
+      {
+        "frame": 1,
+        "bbox_xyxy_exclusive": [
+          63,
+          57,
+          126,
+          153
+        ],
+        "border_px": 0,
+        "margin": {
+          "left": 63,
+          "top": 57,
+          "right": 66,
+          "bottom": 39,
+          "minimum": 39,
+          "has_4px_margin": true
+        },
+        "alpha_values": [
+          0,
+          255
+        ],
+        "interior_detail": 134.48,
+        "colour_count": 3305,
+        "remaining_spill_pixels": 0,
+        "detail_percent": 98.694,
+        "head": {
+          "scale": 1.0,
+          "score": 0.901
+        },
+        "boot_x": [
+          89.5,
+          109.5
+        ],
+        "boot_y": [
+          152,
+          152
+        ],
+        "drum_roi_xyxy_exclusive": [
+          62,
+          62,
+          83,
+          81
+        ],
+        "drum_bright_centres_x_y_area": [
+          [
+            72.0,
+            68.0,
+            11
+          ],
+          [
+            67.5,
+            71.5,
+            12
+          ],
+          [
+            76.5,
+            71.5,
+            12
+          ],
+          [
+            69.0,
+            76.5,
+            10
+          ],
+          [
+            74.5,
+            76.5,
+            12
+          ]
+        ]
+      },
+      {
+        "frame": 2,
+        "bbox_xyxy_exclusive": [
+          41,
+          54,
+          133,
+          153
+        ],
+        "border_px": 0,
+        "margin": {
+          "left": 41,
+          "top": 54,
+          "right": 59,
+          "bottom": 39,
+          "minimum": 39,
+          "has_4px_margin": true
+        },
+        "alpha_values": [
+          0,
+          255
+        ],
+        "interior_detail": 137.34,
+        "colour_count": 3309,
+        "remaining_spill_pixels": 0,
+        "detail_percent": 100.793,
+        "head": {
+          "scale": 1.02,
+          "score": 0.896
+        },
+        "boot_x": [
+          89.5,
+          109.5
+        ],
+        "boot_y": [
+          152,
+          152
+        ],
+        "drum_roi_xyxy_exclusive": [
+          40,
+          57,
+          60,
+          76
+        ],
+        "drum_bright_centres_x_y_area": [
+          [
+            47.8,
+            63.0,
+            10
+          ],
+          [
+            53.5,
+            63.5,
+            12
+          ],
+          [
+            45.5,
+            67.5,
+            12
+          ],
+          [
+            54.5,
+            68.5,
+            12
+          ],
+          [
+            49.62,
+            71.38,
+            13
+          ]
+        ]
+      },
+      {
+        "frame": 3,
+        "bbox_xyxy_exclusive": [
+          24,
+          62,
+          134,
+          153
+        ],
+        "border_px": 0,
+        "margin": {
+          "left": 24,
+          "top": 62,
+          "right": 58,
+          "bottom": 39,
+          "minimum": 24,
+          "has_4px_margin": true
+        },
+        "alpha_values": [
+          0,
+          255
+        ],
+        "interior_detail": 141.58,
+        "colour_count": 3240,
+        "remaining_spill_pixels": 0,
+        "detail_percent": 103.904,
+        "head": {
+          "scale": 1.0,
+          "score": 0.937
+        },
+        "boot_x": [
+          89.5,
+          109.5
+        ],
+        "boot_y": [
+          152,
+          152
+        ],
+        "drum_roi_xyxy_exclusive": [
+          29,
+          102,
+          48,
+          124
+        ],
+        "drum_bright_centres_x_y_area": [
+          [
+            36.89,
+            107.67,
+            9
+          ],
+          [
+            41.36,
+            109.55,
+            11
+          ],
+          [
+            33.0,
+            111.0,
+            9
+          ],
+          [
+            40.33,
+            114.89,
+            9
+          ],
+          [
+            35.64,
+            115.45,
+            11
+          ]
+        ]
+      },
+      {
+        "frame": 4,
+        "bbox_xyxy_exclusive": [
+          38,
+          62,
+          134,
+          153
+        ],
+        "border_px": 0,
+        "margin": {
+          "left": 38,
+          "top": 62,
+          "right": 58,
+          "bottom": 39,
+          "minimum": 38,
+          "has_4px_margin": true
+        },
+        "alpha_values": [
+          0,
+          255
+        ],
+        "interior_detail": 141.68,
+        "colour_count": 3260,
+        "remaining_spill_pixels": 0,
+        "detail_percent": 103.978,
+        "head": {
+          "scale": 1.0,
+          "score": 0.927
+        },
+        "boot_x": [
+          89.5,
+          109.5
+        ],
+        "boot_y": [
+          152,
+          152
+        ],
+        "drum_roi_xyxy_exclusive": [
+          43,
+          124,
+          65,
+          143
+        ],
+        "drum_bright_centres_x_y_area": [
+          [
+            55.18,
+            129.18,
+            11
+          ],
+          [
+            49.55,
+            129.36,
+            11
+          ],
+          [
+            47.8,
+            134.0,
+            10
+          ],
+          [
+            56.5,
+            134.5,
+            12
+          ],
+          [
+            52.0,
+            137.0,
+            9
+          ]
+        ]
+      },
+      {
+        "frame": 5,
+        "bbox_xyxy_exclusive": [
+          51,
+          42,
+          134,
+          153
+        ],
+        "border_px": 0,
+        "margin": {
+          "left": 51,
+          "top": 42,
+          "right": 58,
+          "bottom": 39,
+          "minimum": 39,
+          "has_4px_margin": true
+        },
+        "alpha_values": [
+          0,
+          255
+        ],
+        "interior_detail": 137.39,
+        "colour_count": 3288,
+        "remaining_spill_pixels": 0,
+        "detail_percent": 100.829,
+        "head": {
+          "scale": 1.0,
+          "score": 0.889
+        },
+        "boot_x": [
+          89.5,
+          109.5
+        ],
+        "boot_y": [
+          152,
+          152
+        ],
+        "drum_roi_xyxy_exclusive": [
+          54,
+          45,
+          74,
+          65
+        ],
+        "drum_bright_centres_x_y_area": [
+          [
+            59.0,
+            52.0,
+            11
+          ],
+          [
+            64.36,
+            53.91,
+            11
+          ],
+          [
+            55.67,
+            56.25,
+            12
+          ],
+          [
+            64.45,
+            58.64,
+            11
+          ],
+          [
+            58.85,
+            60.23,
+            13
+          ]
+        ]
+      },
+      {
+        "frame": 6,
+        "bbox_xyxy_exclusive": [
+          63,
+          56,
+          131,
+          153
+        ],
+        "border_px": 0,
+        "margin": {
+          "left": 63,
+          "top": 56,
+          "right": 61,
+          "bottom": 39,
+          "minimum": 39,
+          "has_4px_margin": true
+        },
+        "alpha_values": [
+          0,
+          255
+        ],
+        "interior_detail": 136.64,
+        "colour_count": 3424,
+        "remaining_spill_pixels": 0,
+        "detail_percent": 100.279,
+        "head": {
+          "scale": 1.0,
+          "score": 0.774
+        },
+        "boot_x": [
+          89.5,
+          109.5
+        ],
+        "boot_y": [
+          152,
+          152
+        ],
+        "drum_roi_xyxy_exclusive": [
+          62,
+          62,
+          83,
+          81
+        ],
+        "drum_bright_centres_x_y_area": [
+          [
+            71.92,
+            67.33,
+            12
+          ],
+          [
+            67.67,
+            70.89,
+            9
+          ],
+          [
+            76.5,
+            71.0,
+            8
+          ],
+          [
+            69.2,
+            76.0,
+            10
+          ],
+          [
+            74.8,
+            76.0,
+            10
+          ]
+        ]
+      }
+    ],
+    "visual_4x": "6장 모두 검은 단발과 옆 땋은 머리, 흰 의식복과 부츠, 노란 끈과 술, 짙은 타이츠를 확인했다. 얼굴과 북 고리가 겹치지 않는다. 마지막에는 두 눈을 감고 환하게 웃는다.",
+    "godot_run": false
+  }
+}
