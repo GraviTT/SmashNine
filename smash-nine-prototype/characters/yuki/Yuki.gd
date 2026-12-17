@@ -57,6 +57,7 @@ func perform_ultimate() -> void:
 	_ultimate_start()
 
 func character_cleanup() -> void:
+	super()
 	_clear_seals()
 
 func character_on_respawn() -> void:

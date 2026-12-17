@@ -172,11 +172,11 @@ func perform_basic_attack(attack_type: String, input_direction: Vector2) -> void
 			# The chain: two drawings of the vector_side row a hit; the third adds a stack.
 			match _consume_combo_step():
 				0:
-					_start_attack(0.07, 0.15, Callable(self, "_chain_strike").bind(0), Vector2i(-1, -1), &"vector_side", Vector2i(0, 1))
+					_start_attack(0.07, 0.15, Callable(self, "_chain_strike").bind(0), Vector2i(-1, -1), &"vector_side", Vector2i(0, 1), 0.0, false)
 				1:
-					_start_attack(0.07, 0.16, Callable(self, "_chain_strike").bind(1), Vector2i(-1, -1), &"vector_side", Vector2i(2, 3))
+					_start_attack(0.07, 0.16, Callable(self, "_chain_strike").bind(1), Vector2i(-1, -1), &"vector_side", Vector2i(2, 3), 0.0, false)
 				_:
-					_start_attack(0.09, 0.24, Callable(self, "_chain_strike").bind(2), Vector2i(-1, -1), &"vector_side", Vector2i(4, 5))
+					_start_attack(0.09, 0.24, Callable(self, "_chain_strike").bind(2), Vector2i(-1, -1), &"vector_side", Vector2i(4, 5), 0.0, false)
 
 func perform_skill_one() -> void:
 	_reset_combo()
@@ -254,6 +254,7 @@ func character_on_respawn() -> void:
 	character_refill()
 
 func character_cleanup() -> void:
+	super()
 	_reset_nova_state()
 
 func character_refill() -> void:

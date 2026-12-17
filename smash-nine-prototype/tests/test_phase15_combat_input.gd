@@ -21,8 +21,9 @@ var spawned: Array[Script] = []
 
 func _initialize() -> void:
 	OS.add_logger(catcher)
-	# Twelve transformation/chain trials add about 1,300 physics ticks.
-	FRAME_WATCHDOG.start(self, 150.0, "Phase 1.5 combat and input timed out")
+	# The D63 input trials add over 1,200 physics ticks. A headless run can
+	# process more than two display frames per physics tick on an idle PC.
+	FRAME_WATCHDOG.start(self, 240.0, "Phase 1.5 combat and input timed out")
 	call_deferred("_run")
 
 func _run() -> void:
@@ -32,9 +33,17 @@ func _run() -> void:
 	await _landings()
 	await _seals_and_stuns()
 	await _keyboard()
+	await _ground_up_grace()
 	await _tempo_and_travel()
+	await _ground_chain_timing()
 	await _brave_chain()
 	await _rising_chain()
+	await _counter_lock()
+	await _flurry_windup()
+	await _flurry_cuts()
+	await _guard_roll()
+	await _spot_dodge()
+	await _dodge_cleanup()
 	await _guard_art()
 	await _guard_direction()
 	await _hold_guard()
@@ -314,7 +323,10 @@ func _keyboard() -> void:
 	var frey := _fighter("frey", 0, true)
 	await _frames(5)
 	_key(KEY_SHIFT, true)
-	_check(not frey.is_guarding and not Input.is_action_pressed("guard"), "Shift must not guard")
+	_check(InputMap.has_action("shift_action") and Input.is_action_pressed("shift_action")
+		and not Input.is_action_pressed("guard") and not frey.is_guarding, "Shift must reach its own action")
+	_check(not frey.can_use_shift_action() and frey.attack_serial == 0 and frey._can_start_attack(),
+		"Unassigned Shift should have no effect")
 	_key(KEY_SHIFT, false)
 	_key(KEY_SPACE, true)
 	_check(frey.is_guarding and is_equal_approx(frey.guard_parry_timer, 0.10)
@@ -322,16 +334,58 @@ func _keyboard() -> void:
 	_key(KEY_SPACE, false)
 	_check(not frey.is_guarding and is_equal_approx(frey.guard_recovery_timer, 0.26), "Space release must end guard")
 
+func _ground_up_grace() -> void:
+	# Nova uses the same drawing but different recoveries for up and air_up.
+	for cause: String in ["early", "last tick", "late", "high", "air jump", "coyote"]:
+		await _fresh()
+		var nova := _fighter("nova", 0, true)
+		await _frames(5)
+		var origin := 0.0
+		if cause in ["last tick", "late", "air jump"]:
+			nova.jump_velocity = -240.0 # Isolate the time limit from the height limit.
+		if cause == "coyote":
+			nova.global_position.x = 2350
+			await physics_frame
+			_check(not nova.is_on_floor() and nova.coyote_timer > 0.0, "Expected a coyote jump")
+		_key(KEY_W, true)
+		for tick in 3:
+			origin = nova.global_position.y
+			await physics_frame
+			if nova.velocity.y < 0.0:
+				break
+		_check(nova.velocity.y < 0.0 and not nova.is_on_floor(), "Expected lift-off for " + cause)
+		match cause:
+			"last tick": await _frames(3)
+			"late": await _frames(4)
+			"high": await _frames(2)
+			"air jump": nova._perform_air_jump()
+		if cause == "late":
+			_check(nova.global_position.y >= origin - 24.0 and nova._jump_grace_timer == 0.0, "Time alone must close grace")
+		if cause == "high":
+			_check(nova.global_position.y < origin - 24.0 and nova._jump_grace_timer > 0.0, "Height alone must reject grace")
+		_tap(KEY_J)
+		var grounded := cause in ["early", "last tick", "coyote"]
+		var recovery := 0.19 if grounded else 0.17
+		_check(nova.current_attack_started_airborne != grounded and nova.sprite_action == &"vector_upper"
+			and is_equal_approx(nova.attack_lock_timer, GAME_SCALE.tempo(0.087 + recovery)), "Wrong W+J variant for " + cause)
+		if grounded:
+			_check(absf(nova.global_position.y - origin) < 0.1 and nova.velocity.y == 0.0
+				and nova._jump_grace_timer == 0.0, "W+J did not return to takeoff height for " + cause)
+			await _frames(2)
+			_check(nova.attack_lock_timer > 0.2, "Grace attack lost recovery on landing")
+		_key(KEY_W, false)
+
 func _tempo_and_travel() -> void:
-	_check(is_equal_approx(GAME_SCALE.MOVE, 1.08) and is_equal_approx(GAME_SCALE.DASH, 1.35)
-		and is_equal_approx(GAME_SCALE.ACTION_TEMPO, 1.15), "D62 movement and action scales")
+	_check(is_equal_approx(GAME_SCALE.MOVE, 1.14) and is_equal_approx(GAME_SCALE.DASH, 1.425)
+		and is_equal_approx(GAME_SCALE.DASH_TIME, 1.0 / 0.95)
+		and is_equal_approx(GAME_SCALE.ACTION_TEMPO, 1.15), "D63 movement and action scales")
 	_check(GAME_SCALE.WORLD == 1.5 and GAME_SCALE.KNOCKBACK == GAME_SCALE.WORLD, "Realm and launch scales")
 	await _fresh()
 	var frey := _fighter("frey")
 	await _frames(5)
 	frey.basic_attack()
-	_check(is_equal_approx(frey.attack_startup, 0.07 * 1.15) and is_equal_approx(frey.attack_lock_timer, 0.23 * 1.15)
-		and is_equal_approx(frey.sprite_pose_times[1], frey.attack_startup), "J1 must scale lock and strike drawing exactly once")
+	_check(is_equal_approx(frey.attack_startup, 0.07) and is_equal_approx(frey.attack_lock_timer, 0.07 + 0.16 * 1.15)
+		and is_equal_approx(frey.sprite_pose_times[1], frey.attack_startup), "J1 must scale only recovery")
 	await _frames(4)
 	_check(not spawned.has(ATTACK), "J1 hit before its wind-up")
 	await physics_frame
@@ -349,8 +403,8 @@ func _tempo_and_travel() -> void:
 	rio.facing = 1
 	xion.skill_one()
 	rio._pierce_slash()
-	_check(is_equal_approx(xion.skill_dash_velocity.x, 180.0 / 0.35 * 0.9)
-		and is_equal_approx(rio.skill_dash_velocity.x, 1350.0), "Roll and pierce should run 10 percent slower")
+	_check(is_equal_approx(xion.skill_dash_velocity.x, 180.0 / 0.35 * 0.95)
+		and is_equal_approx(rio.skill_dash_velocity.x, 1425.0), "Roll and pierce should run at 95 percent")
 	await _frames(25)
 	_check(absf(xion.position.x + 420.0) < 0.1 and absf(rio.position.x - 150.0) < 0.1,
 		"Fixed dash distances must survive fractional ticks (roll %.2f, pierce %.2f)" % [xion.position.x + 600, rio.position.x])
@@ -373,6 +427,23 @@ func _tempo_and_travel() -> void:
 	await physics_frame
 	_check(frey.is_on_floor() and spawned.count(ATTACK) == 2, "Frey must slam even on the last dive tick")
 
+func _ground_chain_timing() -> void:
+	for row: Array in [
+		["frey", [0.07, 0.08, 0.11], [0.16, 0.18, 0.26]],
+		["nova", [0.07, 0.07, 0.09], [0.15, 0.16, 0.24]],
+		["rio", [0.079 * 1.15, 0.079 * 1.15, 0.08 * 1.15], [0.12, 0.13, 0.22]],
+	]:
+		await _fresh()
+		var p := _fighter(row[0])
+		await _frames(5)
+		for step in 3:
+			p.basic_attack()
+			var startup: float = row[1][step]
+			var duration: float = startup + row[2][step] * 1.15
+			_check(is_equal_approx(p.attack_startup, startup) and is_equal_approx(p.attack_lock_timer, duration),
+				"%s J%d startup or recovery" % [row[0], step + 1])
+			await _frames(ceili(duration * 60.0))
+
 ## Real J presses during Brave form. The damage signal arrives before each new hitstun is applied.
 func _brave_chain_against(id: String, distance: float, hp_fraction: float) -> void:
 	await _fresh()
@@ -391,10 +462,9 @@ func _brave_chain_against(id: String, distance: float, hp_fraction: float) -> vo
 	for step in 3:
 		_tap(KEY_J)
 		_check(luna.brave_rush_step == step and luna.character_sprite.frame == step * 2, "Wrong rush step J%d" % (step + 1))
-		if step > 0:
-			var windup_left: float = GAME_SCALE.tempo(luna.BRAVE_RUSH_MIN_TIME) - luna.brave_rush_time
-			_check(is_equal_approx(windup_left, 0.05),
-				"Close J%d vs %s at %.0f px must keep 0.05 s after hitstop (got %.4f)" % [step + 1, id, distance, windup_left])
+		_check(is_equal_approx(luna.attack_startup, 0.05) and luna.brave_rush_time == 0.0
+			and is_equal_approx(luna.attack_lock_timer, 0.05 + GAME_SCALE.tempo(luna.BRAVE_RUSH_RECOVERY[step])),
+			"Close J%d vs %s at %.0f px must keep a full 0.05 s after hitstop" % [step + 1, id, distance])
 		for tick in 20:
 			await physics_frame
 			if prior_stun.size() > step:
@@ -427,7 +497,7 @@ func _brave_chain() -> void:
 	await _frames(10)
 	_tap(KEY_K)
 	_check(is_equal_approx(luna.attack_startup, GAME_SCALE.tempo(0.08))
-		and is_equal_approx(luna.attack_lock_timer, GAME_SCALE.tempo(0.08 + 0.28) + 0.2),
+		and is_equal_approx(luna.attack_lock_timer, GAME_SCALE.tempo(0.08 + 0.28) + 0.18 / 0.95),
 		"Brave K must keep its travel separate from wind-up and recovery")
 	await _frames(40)
 	_tap(KEY_L)
@@ -466,12 +536,299 @@ func _rising_chain() -> void:
 		_check(prior_stun.size() == 3 and prior_stun[1] > 0.0 and prior_stun[2] > 0.0,
 			"%s lost the rising close-range chain" % id)
 
+func _counter_lock() -> void:
+	# 24 frames in stance and 20.7 in recovery. The early J expires, then
+	# a new press in the last tick must fire on frame 45, never on frame 24.
+	for press in range(18, 25):
+		await _fresh()
+		var rio := _fighter("rio", 0, true)
+		await _frames(5)
+		_tap(KEY_L)
+		var duration: float = rio.COUNTER_TIME + GAME_SCALE.tempo(rio.COUNTER_WHIFF_RECOVERY)
+		_check(is_equal_approx(rio.attack_lock_timer, duration), "Rio L must reserve its entire whiff lock")
+		for frame in range(1, 45):
+			await physics_frame
+			if frame == press:
+				_tap(KEY_J)
+			if frame == 24:
+				_check(rio.counter_timer == 0.0 and rio.movement_freeze_timer == 0.0
+					and is_equal_approx(rio.attack_lock_timer, duration - 0.4), "Stance end changed recovery")
+			_check(not rio.move_counts.has("j") and rio.attack_lock_timer > 0.0,
+				"Rio L allowed J pressed at %d on frame %d" % [press, frame])
+		_check(rio.attack_buffer_timer == 0.0 and not spawned.has(ATTACK), "Early J survived Rio's whiff")
+		_tap(KEY_J)
+		await physics_frame
+		_check(rio.move_counts.get("j", 0) == 1, "Late J must start on Rio L's first free tick")
+
+func _flurry_windup() -> void:
+	await _fresh()
+	var rio := _fighter("rio")
+	var foe := _fighter("frey", 116, true)
+	await _frames(5)
+	foe.facing = -1
+	rio.ultimate()
+	_check(is_equal_approx(rio.attack_startup, 0.25) and is_equal_approx(rio.attack_lock_timer, 0.5 + 0.05 * 1.15)
+		and is_instance_valid(rio.flurry_circle), "Rio I needs a visible 15-frame tell before the volley")
+	for frame in range(1, 15):
+		await physics_frame
+		_check(rio.flurry_swords.is_empty() and foe.hp == foe.max_hp, "Rio I threw early at %d" % frame)
+		if frame == 13:
+			_key(KEY_SPACE, true)
+	await physics_frame
+	_check(rio.flurry_swords.size() == 1 and is_equal_approx(rio.ultimate_armor_timer, 0.35)
+		and rio.character_sprite.frame == 2, "First gem sword and strike pose must coincide at 15F")
+	await _frames(3)
+	_check(foe.is_guarding and foe.guard_recovery_waived and foe.hp == foe.max_hp, "Guard on 13F must parry sword one")
+	_key(KEY_SPACE, false)
+	await _frames(12)
+	# Parry recoil freezes Rio's recovery, but the volley still uses physics ticks.
+	_check(rio.flurry_swords.size() == 6 and rio.flurry_phase == rio.Flurry.WAITING
+		and rio.attack_lock_timer + 0.000001 >= 0.05 * 1.15, "Six throws must fit inside the volley lock")
+	for cause: String in ["hit", "grab", "defeat", "transit", "cancel"]:
+		await _fresh()
+		rio = _fighter("rio", 0, true)
+		foe = _fighter("luna", 150)
+		await _frames(5)
+		rio.ultimate()
+		await _frames(10)
+		match cause:
+			"hit": rio.apply_hit(foe, 4.0, 200.0, Vector2.LEFT)
+			"grab": rio.apply_grab_hold(foe, rio.global_position, 0.25)
+			"defeat": rio.apply_environment_damage(rio.hp)
+			"transit": rio.transit_to_map(Vector2(600, -1), [] as Array[Vector2])
+			"cancel": rio.cancel_pending_actions()
+		await _frames(26)
+		_check(rio.flurry_phase == rio.Flurry.NONE and not is_instance_valid(rio.flurry_circle)
+			and rio.flurry_swords.is_empty() and foe.hp == foe.max_hp, "Rio I survived wind-up " + cause)
+
+func _flurry_cuts() -> void:
+	for count: int in [1, 3]:
+		await _fresh()
+		var rio := _fighter("rio", 800, true)
+		var targets: Array[Node] = []
+		for i in count:
+			targets.append(_fighter("frey", (i - 1) * 350.0))
+		await _frames(5)
+		# Fix the sword distribution and keep all targets stationary. Observe the
+		# actual hitboxes before backstab, defense and match damage multipliers.
+		rio.attack_power = 100.0
+		for target in targets:
+			target.set_physics_process(false)
+			target.defense = 0.0
+			target.max_hp = 1000.0
+			target.hp = 1000.0
+		for i in 6:
+			var target := targets[i % count]
+			rio._throw_gem_sword(i, target)
+			rio.flurry_swords.back()._stick(target)
+		rio._flurry_thrown()
+		rio.ultimate()
+		for i in 6:
+			for tick in 16:
+				if spawned.count(ATTACK) > i:
+					break
+				await physics_frame
+			var scale := 0.6 if count == 1 and i >= 2 else 1.0
+			var base := 18.0 if i == 5 else 11.0
+			var hit: Node = rio.last_attack
+			_check(spawned.count(ATTACK) == i + 1 and is_instance_valid(hit)
+				and is_equal_approx(hit.damage, base * scale) and hit.knockback == (520.0 if i == 5 else 320.0),
+				"Wrong Rio cut %d on %d target(s)" % [i + 1, count])
+		await _frames(12)
+		# Every cut comes from behind. Check actual HP as well as base damage.
+		var totals := [52.6] if count == 1 else [22.0, 22.0, 29.0]
+		for i in count:
+			_check(is_equal_approx(1000.0 - targets[i].hp, totals[i] * 1.5),
+				"Wrong total damage to target %d of %d (%.2f)" % [i + 1, count, 1000.0 - targets[i].hp])
+
 func _guard(pressed: bool) -> void:
 	var event := InputEventAction.new()
 	event.action = &"guard"
 	event.pressed = pressed
 	Input.parse_input_event(event)
 	Input.flush_buffered_events()
+
+func _guard_roll() -> void:
+	await _fresh()
+	var p := _fighter("frey", 0, true)
+	await _frames(5)
+	_key(KEY_A, true)
+	_key(KEY_SPACE, true)
+	await _frames(2)
+	_check(p.is_guarding and p.facing == -1 and p.guard_dodge_timer == 0.0, "A held before Space must just aim")
+	var echo := InputEventKey.new()
+	echo.physical_keycode = KEY_A
+	echo.pressed = true
+	echo.echo = true
+	p._unhandled_input(echo)
+	_key(KEY_A, false)
+	_key(KEY_W, true)
+	await _frames(2)
+	_check(p.is_guarding and p.guard_direction == Vector2.UP and p.is_on_floor(), "Echo or W triggered a dodge or jump")
+	_key(KEY_W, false)
+	var start: float = p.position.x
+	_tap(KEY_D)
+	_check(not p.is_guarding and p.guard_recovery_timer == 0.0 and is_equal_approx(p.attack_lock_timer, 0.26 / 0.95)
+		and is_equal_approx(p.guard_dodge_cooldown_timer, 1.4), "Roll should replace guard without release lag")
+	for frame in range(1, 18):
+		await physics_frame
+		var active := frame >= 2 and frame <= 9
+		_check(p.is_invulnerable() == active and is_equal_approx(p.modulate.a, 0.55 if active else 1.0),
+			"Roll invulnerability or alpha on frame %d" % frame)
+		if frame < 17:
+			_check(not p._can_start_attack(), "Roll unlocked early on frame %d" % frame)
+	_check(absf(p.position.x - start - 125.0) < 0.05 and p.facing == -1 and p.guard_dodge_timer == 0.0,
+		"Roll should cover exactly 125 px and turn around (got %.2f)" % (p.position.x - start))
+	await physics_frame
+	_tap(KEY_S)
+	_check(p.is_guarding and p.guard_dodge_timer == 0.0, "Spot dodge bypassed roll cooldown")
+	await _frames(65)
+	_tap(KEY_A)
+	_check(p.is_guarding and p.guard_dodge_cooldown_timer > 0.0, "Cooldown must last the full 1.4 s")
+	await physics_frame
+	_tap(KEY_LEFT)
+	_check(not p.is_guarding and p.guard_dodge_timer > 0.0, "Roll still locked after 1.4 s")
+	_key(KEY_SPACE, false)
+	await _frames(17)
+	_check(absf(p.position.x - start) < 0.05 and p.facing == 1, "Left roll did not turn back right")
+
+	await _fresh()
+	p = _fighter("nova", 0, true)
+	var attacker := _fighter("frey", 300)
+	await _frames(5)
+	_guard(true)
+	_tap(KEY_D)
+	_guard(false)
+	await _frames(9)
+	_check(not p.apply_hit(attacker, 7.0, 200.0, Vector2.LEFT), "Roll failed to dodge on frame 9")
+	await physics_frame
+	_check(p.apply_forced_launch_hit(attacker, 7.0, Vector2.UP * 500.0, 0.2, 300.0, Vector2.UP)
+		and p.guard_dodge_timer == 0.0 and p.knockback_velocity.y < 0.0, "Roll must be punishable from frame 10")
+
+	for obstacle: String in ["ledge", "wall"]:
+		await _fresh()
+		p = _fighter("rio", 2200 if obstacle == "ledge" else 0, true)
+		if obstacle == "wall":
+			var wall := StaticBody2D.new()
+			var shape := CollisionShape2D.new()
+			var rect := RectangleShape2D.new()
+			rect.size = Vector2(20, 180)
+			shape.shape = rect
+			wall.position = Vector2(80, -90)
+			wall.add_child(shape)
+			arena.add_child(wall)
+		await _frames(5)
+		start = p.position.x
+		_guard(true)
+		_tap(KEY_RIGHT)
+		_guard(false)
+		await _frames(24)
+		_check(p.is_on_floor() and p.position.x - start > 38.0 and p.position.x - start <= 50.0 and p.facing == -1,
+			"Roll failed to stop at %s (moved %.2f)" % [obstacle, p.position.x - start])
+
+	await _fresh()
+	p = _fighter("xion", 0, true)
+	var nova := _fighter("nova", 250)
+	await _frames(5)
+	for stack in 3:
+		p.add_gravity_stack(nova)
+	_guard(true)
+	_tap(KEY_D)
+	_check(p.is_gravity_rooted() and p.is_guarding and p.guard_dodge_cooldown_timer == 0.0, "Gravity root allowed a roll")
+	_tap(KEY_DOWN)
+	await _frames(3)
+	_check(p.is_invulnerable() and p.position.x == 0.0 and not p.is_guarding, "Gravity root must allow a spot dodge")
+	_guard(false)
+
+func _spot_dodge() -> void:
+	await _fresh()
+	var luna := _fighter("luna", -41)
+	await _frames(5)
+	luna._enter_transformation()
+	await _frames(18)
+	var p := _fighter("nova", 0, true)
+	await _frames(5)
+	luna.facing = 1
+	luna.skill_one()
+	await _frames(4)
+	_guard(true)
+	_tap(KEY_S)
+	_check(not p.is_guarding and p.guard_recovery_timer == 0.0 and is_equal_approx(p.attack_lock_timer, 0.24),
+		"Spot dodge should lock for 0.24 s")
+	var start: Vector2 = p.position
+	var crossed := false
+	for frame in range(1, 16):
+		await physics_frame
+		var active := frame >= 2 and frame < 9
+		_check(p.is_invulnerable() == active and is_equal_approx(p.modulate.a, 0.45 if active else 1.0),
+			"Spot dodge invulnerability or alpha on frame %d" % frame)
+		_check(p.position.is_equal_approx(start) and p.velocity.x == 0.0 and not p.is_grabbed_by(luna),
+			"Spot dodge moved or was grabbed on frame %d" % frame)
+		if frame < 15:
+			_check(not p._can_start_attack(), "Spot dodge unlocked early")
+		if active and luna.grab_dash_timer > 0.0 and absf(luna.position.x - start.x) <= luna.GRAB_REACH:
+			crossed = true
+			_check(luna._grab_foe() == null and not p.apply_grab_hold(luna, start, 0.2)
+				and not p.apply_hit(luna, 7.0, 150.0, Vector2.RIGHT), "Strike or Brave K hit through spot dodge")
+	_check(crossed and luna.position.x > start.x and p.hp == p.max_hp and p.guard_dodge_timer == 0.0,
+		"Brave K must pass through a spot dodge")
+	await physics_frame
+	_tap(KEY_A)
+	_check(p.is_guarding and p.guard_dodge_timer == 0.0, "Roll bypassed spot cooldown")
+	p.refill_cooldowns()
+	_tap(KEY_A)
+	_check(p.guard_dodge_timer > 0.0, "Practice refill did not restore dodge")
+	_guard(false)
+
+	for frame in [1, 9]:
+		await _fresh()
+		p = _fighter("frey", 0, true)
+		var foe := _fighter("rio", 250)
+		await _frames(5)
+		_guard(true)
+		_tap(KEY_S)
+		_guard(false)
+		await _frames(frame)
+		_check(p.apply_hit(foe, 8.0, 250.0, Vector2.LEFT) and p.guard_dodge_timer == 0.0
+			and p.guard_dodge_cooldown_timer > 0.0, "Spot dodge should be punishable on frame %d" % frame)
+		await _frames(7)
+		_check(not p.is_invulnerable() and p.modulate == Color.WHITE, "Hit restarted dodge invulnerability")
+
+func _dodge_cleanup() -> void:
+	await _fresh()
+	var tinted := _fighter("frey", 0, true)
+	await _frames(5)
+	var shadow := Color(0.42, 0.24, 0.62)
+	tinted.modulate = shadow
+	tinted.set_concealed(true)
+	_guard(true)
+	_tap(KEY_S)
+	_guard(false)
+	await _frames(4)
+	_check(is_equal_approx(tinted.modulate.a, 0.45), "Hidden fighter should phase during spot dodge")
+	tinted.cancel_pending_actions()
+	_check(tinted.modulate.is_equal_approx(Color(shadow, 0.55)), "Cancellation lost concealment or original tint")
+	tinted.set_concealed(false)
+	_check(tinted.modulate == shadow, "Leaving cover lost the fighter's tint")
+
+	for cause: String in ["cleanup", "cancel", "respawn", "transit", "reset"]:
+		await _fresh()
+		var p := _fighter("frey", 0, true)
+		await _frames(5)
+		_guard(true)
+		_tap(KEY_D)
+		_guard(false)
+		await _frames(4)
+		_check(p.is_invulnerable(), "Expected roll before " + cause)
+		match cause:
+			"cleanup": p.character_cleanup()
+			"cancel": p.cancel_pending_actions()
+			"respawn": p._respawn()
+			"transit": p.transit_to_map(Vector2(600, -1), [] as Array[Vector2])
+			"reset": p.reset_for_map(Vector2(300, -1), [] as Array[Vector2])
+		_check(p.guard_dodge_timer == 0.0 and p.guard_dodge_cooldown_timer == 0.0 and p.guard_dodge_invuln_timer == 0.0
+			and p.modulate == Color.WHITE and p.sprite_action_timer == 0.0 and p.attack_lock_timer == 0.0,
+			"Dodge survived " + cause)
 
 func _guard_art() -> void:
 	var old_style := ART.style

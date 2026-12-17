@@ -255,7 +255,7 @@ func _audit_batch_two() -> void:
 	var texts: Array[String] = []
 	_texts(menu.content, texts)
 	_check(texts.has(tr("IN A MATCH")) and texts.has(tr("MENUS AND TOOLS")), "The keyboard's table should name its two groups")
-	for pair in [["W  or  Up", "Jump / aim up (air jumps available)"], ["Space", "Guard / tap just before a hit to parry"]]:
+	for pair in [["W  or  Up", "Jump / aim up (air jumps available)"], ["Space", "Guard / tap just before a hit to parry / hold + ← → ↓ to dodge"]]:
 		var at := texts.find(tr(pair[0]))
 		_check(at >= 0 and at + 1 < texts.size() and texts[at + 1] == tr(pair[1]), "Wrong control hint for " + pair[0])
 	for child in menu.content.get_children():

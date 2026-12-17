@@ -10,13 +10,13 @@ extends RefCounted
 const COMBAT := 1.5
 ## Realm layouts: platform spans, portals, spawns, hazards, blast lines.
 const WORLD := 1.5
-## D62. Restore MOVE = 1.2, DASH = WORLD and ACTION_TEMPO = 1.0 for the old pace.
+## D63 (D62.5): halfway back to the original movement speed.
 ## Running, acceleration, braking and flight.
-const MOVE := 1.08
+const MOVE := 1.14
 ## Slower combat dashes cover the same ground. Scale travel time inversely.
-const DASH := WORLD * 0.9
+const DASH := WORLD * 0.95
 const DASH_TIME := WORLD / DASH
-## Wind-up and end lag only. Active time, hitstun and cooldowns use game seconds.
+## Wind-up and end lag, except fast J starts. Active time, hitstun and cooldowns use game seconds.
 const ACTION_TEMPO := 1.15
 ## Jump heights follow the platform spacing.
 const JUMP_HEIGHT := WORLD

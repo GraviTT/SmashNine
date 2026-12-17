@@ -460,6 +460,9 @@ func _test_flurry_target_freed() -> void:
 	await _frames(6)
 	rio.perform_ultimate()
 	# The first sword is out; the second would go to the far foe, which is gone by then.
+	if not await _wait_for(func() -> bool: return rio.flurry_swords.size() == 1, 0.5):
+		_fail("Expected one sword before removing the second target")
+		return
 	far.queue_free()
 	if not await _wait_for(func() -> bool: return rio.flurry_phase == rio.Flurry.WAITING, 1.5):
 		_fail("The cast should finish when a foe is freed between two throws (phase %d)" % rio.flurry_phase)

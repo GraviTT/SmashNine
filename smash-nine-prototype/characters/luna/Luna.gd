@@ -351,6 +351,7 @@ func character_on_respawn() -> void:
 	character_refill()
 
 func character_cleanup() -> void:
+	super()
 	_end_transformation(true)
 	star_volley_step = 0
 	star_volley_timer = 0.0
@@ -622,10 +623,8 @@ func _perform_brave_basic(attack_type: String) -> void:
 ## The Brave attack row reads jab, body kick, spinning kick: each hit plays its own two frames.
 func _brave_rush_start(step: int) -> void:
 	var close := _rush_foe_ahead() != null
-	var close_chain := close and step > 0 and hitstop_timer > 0.0
-	# A confirmed close follow-up has no dash to wait out if the foe rises
-	# during wind-up. The swing still has to connect on its own.
-	var startup := GAME_SCALE.tempo(BRAVE_RUSH_MIN_TIME if close_chain else BRAVE_RUSH_TIME)
+	# No approach at contact, even if the foe rises during the three-frame jab.
+	var startup := BRAVE_RUSH_MIN_TIME if close else GAME_SCALE.tempo(BRAVE_RUSH_TIME)
 	_begin_attack_lock(startup + GAME_SCALE.tempo(BRAVE_RUSH_RECOVERY[step]), startup)
 	# Contact can shorten the approach. Show the second drawing on the actual strike.
 	var first := step * 2
@@ -633,9 +632,6 @@ func _brave_rush_start(step: int) -> void:
 	_play_attack_windup()
 	brave_rush_step = step
 	brave_rush_time = 0.0
-	if close_chain:
-		# Only D62's extra minimum wind-up can overlap hitstop, never recovery.
-		brave_rush_time = clampf(GAME_SCALE.tempo(BRAVE_RUSH_MIN_TIME) - BRAVE_RUSH_MIN_TIME, 0.0, hitstop_timer)
 	if close:
 		return
 	skill_dash_velocity = Vector2(facing * BRAVE_RUSH_SPEED, 0.0)
@@ -649,7 +645,7 @@ func _update_brave_rush(delta: float) -> void:
 	if foe != null and skill_dash_timer > 0.0:
 		skill_dash_timer = 0.0
 		_end_skill_dash()
-	if brave_rush_time < GAME_SCALE.tempo(BRAVE_RUSH_MIN_TIME):
+	if brave_rush_time < BRAVE_RUSH_MIN_TIME:
 		return
 	if foe != null or brave_rush_time >= attack_startup:
 		_brave_rush_strike(foe)

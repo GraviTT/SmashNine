@@ -129,13 +129,13 @@ func perform_basic_attack(attack_type: String, direction: Vector2) -> void:
 			# second cut, the wide finisher. The base attack row holds the same frames at 128 px.
 			match _consume_combo_step():
 				0:
-					_start_attack(0.07, 0.16, Callable(self, "_combo_slash_one"), Vector2i(0, 1), &"attack_chain", Vector2i(0, 1))
+					_start_attack(0.07, 0.16, Callable(self, "_combo_slash_one"), Vector2i(0, 1), &"attack_chain", Vector2i(0, 1), 0.0, false)
 				1:
-					_start_attack(0.08, 0.18, Callable(self, "_combo_slash_two"), Vector2i(2, 3), &"attack_chain", Vector2i(2, 3))
+					_start_attack(0.08, 0.18, Callable(self, "_combo_slash_two"), Vector2i(2, 3), &"attack_chain", Vector2i(2, 3), 0.0, false)
 				_:
 					_play_finisher_glint()
 					var chained := hitstop_timer > 0.0 and is_instance_valid(last_attack) and last_attack.has_meta("chain_cancel")
-					_start_attack(FINISHER_STARTUP, 0.26, Callable(self, "_combo_slash_three").bind(chained), Vector2i(4, 5), &"attack_chain", Vector2i(4, 5))
+					_start_attack(FINISHER_STARTUP, 0.26, Callable(self, "_combo_slash_three").bind(chained), Vector2i(4, 5), &"attack_chain", Vector2i(4, 5), 0.0, false)
 
 func perform_skill_one() -> void:
 	_sword_wave_start()
@@ -183,6 +183,7 @@ func character_on_respawn() -> void:
 	wing_uses = 0
 
 func character_cleanup() -> void:
+	super()
 	character_on_hit()
 	wing_strike_timer = 0.0
 
@@ -336,8 +337,8 @@ func _combo_slash_three(chained := false) -> void:
 	var middle := Vector2(70 * facing, -34)
 	var duration := 0.12
 	if chained:
-		# A rising target can clear the slash during the extra wind-up. Start that
-		# far along its first half, keeping the strike time, size and tip unchanged.
+		# Only compensate a longer wind-up against rising foes. D63's unscaled
+		# finisher starts at the original point, even in a confirmed chain.
 		var extra := attack_startup - FINISHER_STARTUP
 		first = first.lerp(middle, clampf(extra / (duration * 0.5), 0.0, 1.0))
 	_spawn_sweeping_attack(Vector2(52, 42), [

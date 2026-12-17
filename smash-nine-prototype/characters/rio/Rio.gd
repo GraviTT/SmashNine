@@ -59,9 +59,9 @@ const DECOY_RECOVERY := 0.16
 const DECOY_BURST_DAMAGE := 6.0
 const DECOY_BURST_KNOCKBACK := 300.0
 const DECOY_BURST_SIZE := Vector2(80, 80)
-## I "마검 난무": six gem swords fly at the nearest foes within FLURRY_RANGE x COMBAT (taking turns)
-## and stick; the second I within FLURRY_WAIT blinks him behind each struck foe in turn and cuts
-## (the old Infinity Overdrive's damage), then back to where he pressed it. Without it they burst.
+## I "마검 난무": after the tell, six gem swords alternate between nearby foes and stick.
+## I again cuts behind each foe in turn. From the third cut on one foe, only damage falls.
+const FLURRY_WINDUP := 0.25
 const FLURRY_SWORDS := 6
 const FLURRY_RANGE := 340.0
 const FLURRY_FIRE_GAP := 0.05
@@ -70,6 +70,7 @@ const FLURRY_GAP := 0.12
 const FLURRY_STICK_DAMAGE := 2.0
 const FLURRY_SLASH_DAMAGE := 11.0
 const FLURRY_LAST_DAMAGE := 18.0
+const FLURRY_REPEAT_SCALE := 0.6
 const FLURRY_SLASH_KNOCKBACK := 320.0
 const FLURRY_LAST_KNOCKBACK := 520.0
 const FLURRY_BURST_DAMAGE := 6.0
@@ -77,9 +78,7 @@ const FLURRY_SWORD_SPEED := 980.0
 const FLURRY_SWORD_FLIGHT := 0.62
 ## A bot cuts this long after its swords are out (people press I again).
 const FLURRY_BOT_DELAY := 0.4
-enum Flurry { NONE, THROWING, WAITING, CUTTING }
-## Cast pose: its strike drawing at two drawings of the male row's adopted 7.15 fps (D39).
-const OVERDRIVE_POSE_STRIKE := 0.28
+enum Flurry { NONE, WINDUP, THROWING, WAITING, CUTTING }
 ## Plunge start-up before the dive: two drawings at the female row's adopted 8.4 fps (D39; was 0.08).
 const PLUNGE_STARTUP := 0.238
 const PLUNGE_SPEED := 820.0 * GAME_SCALE.DASH
@@ -238,7 +237,7 @@ func perform_ultimate() -> void:
 ## the same ultimate.
 func try_ultimate_followup() -> bool:
 	match flurry_phase:
-		Flurry.THROWING, Flurry.CUTTING:
+		Flurry.WINDUP, Flurry.THROWING, Flurry.CUTTING:
 			return true
 		Flurry.WAITING:
 			if hitstun_timer <= 0.0 and not is_defeated:
@@ -262,7 +261,11 @@ func character_physics_process(delta: float) -> void:
 	counter_cooldown_timer = maxf(counter_cooldown_timer - delta, 0.0)
 	decoy_cooldown_timer = maxf(decoy_cooldown_timer - delta, 0.0)
 	if counter_timer > 0.0:
-		counter_timer = maxf(counter_timer - delta, 0.0)
+		counter_timer = _tick_lock(counter_timer, delta)
+		if counter_timer <= 0.0:
+			# A miss ends the stance. Its recovery is already part of the lock.
+			_show_stance(false)
+			movement_freeze_timer = 0.0
 	if is_on_floor():
 		air_throw_available = true
 	_finish_pierce()
@@ -273,14 +276,26 @@ func character_physics_process(delta: float) -> void:
 			count_move("k2")
 	_update_flurry_wait(delta)
 
+func cancel_pending_actions() -> void:
+	super()
+	if flurry_phase in [Flurry.WINDUP, Flurry.THROWING]:
+		_clear_flurry()
+		attack_lock_timer = 0.0
+		sprite_action_timer = 0.0
+		sprite_action = &""
+		_end_sprite_pose()
+
 func character_on_hit() -> void:
 	_reset_combo()
 	pierce_turn_pending = false
 	pierce_target = null
 	counter_timer = 0.0
 	_show_stance(false)
-	# Hit while the gem swords fly: those out stay and wait for the second I.
-	if flurry_phase == Flurry.THROWING:
+	if flurry_phase == Flurry.WINDUP:
+		_clear_flurry()
+		attack_lock_timer = 0.0
+	elif flurry_phase == Flurry.THROWING:
+		# Swords already out stay and wait for the second I.
 		_flurry_thrown()
 
 func character_on_respawn() -> void:
@@ -289,6 +304,7 @@ func character_on_respawn() -> void:
 	character_refill()
 
 func character_cleanup() -> void:
+	super()
 	character_on_hit()
 	_clear_sword()
 	_clear_decoy()
@@ -579,7 +595,8 @@ func _counter_start() -> void:
 	counter_cooldown_timer = COUNTER_COOLDOWN
 	counter_timer = COUNTER_TIME
 	counter_triggered = false
-	_begin_attack_lock(COUNTER_TIME)
+	# A buffered attack must never see an unlocked frame between stance and whiff.
+	_begin_attack_lock(COUNTER_TIME + GAME_SCALE.tempo(COUNTER_WHIFF_RECOVERY))
 	if _has_kit_row(&"counter_stance"):
 		_play_move_sprite_pose(&"counter_stance", -1, -1, COUNTER_TIME)
 	elif character_sprite.sprite_frames.has_animation(_get_sprite_animation_name(&"rune_shield")):
@@ -589,19 +606,13 @@ func _counter_start() -> void:
 	_freeze_movement(COUNTER_TIME)
 	velocity = Vector2.ZERO
 	_show_stance(true)
-	if not await _wait_action(COUNTER_TIME):
-		_show_stance(false)
-		return
-	if counter_triggered or is_defeated:
-		return
-	# Nothing came: a punishable whiff.
-	counter_timer = 0.0
-	_show_stance(false)
-	movement_freeze_timer = 0.0
-	attack_lock_timer = GAME_SCALE.tempo(COUNTER_WHIFF_RECOVERY)
 
 ## Vanishes, then appears behind the attacker and cuts (an attacker out of reach: he only dodged).
 func _shadow_counter(attacker: Node) -> void:
+	if not shadow_vanished or is_defeated:
+		return # A relocation or defeat cancelled the deferred counter.
+	attack_lock_timer = COUNTER_VANISH + GAME_SCALE.tempo(0.2)
+	_freeze_movement(COUNTER_VANISH)
 	var start := global_position
 	_set_vanished(true)
 	if not await _wait_action(COUNTER_VANISH):
@@ -756,13 +767,23 @@ func _clear_decoy() -> void:
 func _flurry_start() -> void:
 	_reset_combo()
 	_clear_flurry()
-	# The first sword flies immediately. Only the lag after the sixth is recovery.
 	var volley_time := (FLURRY_SWORDS - 1) * FLURRY_FIRE_GAP
-	_begin_attack_lock(volley_time + GAME_SCALE.tempo(0.05))
-	# The cast pose plays at the row's adopted speed (D39): the strike drawing at OVERDRIVE_POSE_STRIKE.
-	_play_move_sprite_pose(&"infinity_overdrive", -1, -1, OVERDRIVE_POSE_STRIKE + 0.121, -1, -1, OVERDRIVE_POSE_STRIKE)
+	_begin_attack_lock(FLURRY_WINDUP + volley_time + GAME_SCALE.tempo(0.05), FLURRY_WINDUP)
+	_play_move_sprite_pose(&"infinity_overdrive", -1, -1, attack_lock_timer, -1, -1, FLURRY_WINDUP)
 	_play_attack_windup()
 	flurry_circle = VFX.spawn(self, "rio_ult_circle", Vector2(0, -36), Vector2.ONE * 0.85 * GAME_SCALE.COMBAT, true, -1, Color.WHITE, true)
+	flurry_phase = Flurry.WINDUP
+	# The tell is interruptible. Keep the original end of the common armor window.
+	var armor_left := maxf(ultimate_armor_timer - FLURRY_WINDUP, 0.0)
+	ultimate_armor_timer = 0.0
+	var cast_epoch := action_epoch
+	# SceneTreeTimer can retain a fraction of a microsecond at 60 Hz. Use the
+	# lock's tolerance so the first throw is on tick 15 and later throws are 3 apart.
+	if not await _wait_action(FLURRY_WINDUP - TIMER_EPSILON) or hitstun_timer > 0.0 or flurry_phase != Flurry.WINDUP:
+		if flurry_phase == Flurry.WINDUP and cast_epoch == action_epoch:
+			_clear_flurry()
+		return
+	ultimate_armor_timer = armor_left
 	flurry_phase = Flurry.THROWING
 	var targets := _flurry_targets()
 	for index in FLURRY_SWORDS:
@@ -778,8 +799,9 @@ func _flurry_start() -> void:
 		_throw_gem_sword(index, target)
 		if index == FLURRY_SWORDS - 1:
 			break
-		if not await _wait_action(FLURRY_FIRE_GAP):
-			_clear_flurry()
+		if not await _wait_action(FLURRY_FIRE_GAP - TIMER_EPSILON):
+			if cast_epoch == action_epoch:
+				_clear_flurry()
 			return
 		if flurry_phase != Flurry.THROWING:
 			return
@@ -853,6 +875,7 @@ func _start_flurry() -> void:
 			sword.expire()
 	flurry_swords.clear()
 	_begin_attack_lock(FLURRY_GAP * cuts.size() + GAME_SCALE.tempo(0.2))
+	var target_cuts: Dictionary = {}
 	for index in cuts.size():
 		var sword := cuts[index]
 		if not is_instance_valid(sword) or not sword.has_target():
@@ -863,6 +886,10 @@ func _start_flurry() -> void:
 		_face(target)
 		_freeze_movement(FLURRY_GAP)
 		var last := index == cuts.size() - 1
+		var damage := FLURRY_LAST_DAMAGE if last else FLURRY_SLASH_DAMAGE
+		target_cuts[target] = int(target_cuts.get(target, 0)) + 1
+		if target_cuts[target] > 2:
+			damage *= FLURRY_REPEAT_SCALE
 		if _has_kit_row(&"flurry_cut"):
 			_play_move_sprite_pose(&"flurry_cut", -1, -1, FLURRY_GAP, 1, 3)
 		else:
@@ -871,7 +898,7 @@ func _start_flurry() -> void:
 			Vector2(8 * facing, -46),
 			Vector2(46 * facing, -34),
 			Vector2(84 * facing, -20)
-		], FLURRY_LAST_DAMAGE if last else FLURRY_SLASH_DAMAGE, FLURRY_LAST_KNOCKBACK if last else FLURRY_SLASH_KNOCKBACK, Vector2(facing, -0.3 if last else -0.12), Color(sword.tint, 0.75), 0.08)
+		], damage, FLURRY_LAST_KNOCKBACK if last else FLURRY_SLASH_KNOCKBACK, Vector2(facing, -0.3 if last else -0.12), Color(sword.tint, 0.75), 0.08)
 		VFX.spawn(get_parent(), "rio_ult_impact", target.global_position + GAME_SCALE.BODY_CENTRE, Vector2.ONE * 1.4 * GAME_SCALE.COMBAT, false, 5, sword.tint.lightened(0.3))
 		_play_blink_trail(from, global_position)
 		sword.queue_free()
@@ -917,6 +944,8 @@ func _clear_flurry() -> void:
 		if is_instance_valid(sword):
 			sword.expire()
 	flurry_swords.clear()
+	flurry_timer = 0.0
+	flurry_bot_timer = 0.0
 	flurry_phase = Flurry.NONE
 
 # --- Shared helpers ---

@@ -285,10 +285,38 @@ func _test_fighter() -> bool:
 	_check(not Input.is_action_pressed("ultimate"), "The trigger let go should release the ultimate's action")
 	main.practice_session.reset_positions(true)
 	await _frames(20)
-	# Guard while LB is held.
+	# A stick already held before LB aims the guard without rolling.
+	_axis(JOY_AXIS_LEFT_X, -0.85)
+	await _frames(2)
 	_button(JOY_BUTTON_LEFT_SHOULDER, true)
 	await _frames(4)
-	_check(bool(hero.is_guarding), "LB should raise the guard")
+	_check(hero.is_guarding and hero.facing == -1 and hero.guard_dodge_cooldown_timer == 0.0,
+		"LB with a held stick should raise a directional guard")
+	_axis(JOY_AXIS_LEFT_X, 0.0)
+	await _frames(2)
+	var before_roll: float = hero.global_position.x
+	_axis(JOY_AXIS_LEFT_X, 0.5)
+	await _frames(2)
+	_check(hero.is_guarding and hero.guard_dodge_timer == 0.0, "A light stick tilt must only aim")
+	_axis(JOY_AXIS_LEFT_X, 0.8)
+	await _frames(4)
+	_check(hero.is_invulnerable() and not hero.is_guarding and hero.global_position.x > before_roll,
+		"LB and a horizontal flick should roll")
+	await _frames(16)
+	hero.refill_cooldowns()
+	_axis(JOY_AXIS_LEFT_X, 0.4)
+	_axis(JOY_AXIS_LEFT_X, 0.9)
+	await _frames(2)
+	_check(hero.is_guarding and hero.guard_dodge_timer == 0.0, "Stick jitter above release must not roll again")
+	_axis(JOY_AXIS_LEFT_X, 0.0)
+	_axis(JOY_AXIS_LEFT_Y, 0.85)
+	var before_spot: float = hero.global_position.x
+	await _frames(4)
+	_check(hero.is_invulnerable() and is_equal_approx(hero.modulate.a, 0.45)
+		and hero.global_position.x == before_spot and hero.down_tap_timer == 0.0,
+		"LB and a downward flick should dodge in place")
+	_axis(JOY_AXIS_LEFT_Y, 0.0)
+	await _frames(14)
 	_button(JOY_BUTTON_LEFT_SHOULDER, false)
 	await _frames(4)
 	_check(not bool(hero.is_guarding), "LB let go should lower the guard")

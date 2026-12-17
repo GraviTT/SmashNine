@@ -587,6 +587,7 @@ func character_on_respawn() -> void:
 	recoil_available = true
 
 func character_cleanup() -> void:
+	super()
 	if dive_timer > 0.0:
 		_dive_end(false)
 	_clear_double()

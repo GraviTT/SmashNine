@@ -30,8 +30,11 @@ const GRAVITY := 1850.0 * GAME_SCALE.GRAVITY
 const FLOOR_ACCEL := 5500.0 * GAME_SCALE.MOVE
 const AIR_ACCEL := 4300.0 * GAME_SCALE.MOVE
 const FRICTION := 5200.0 * GAME_SCALE.MOVE
+const TIMER_EPSILON := 0.000001
 const COYOTE_TIME := 0.1
 const JUMP_BUFFER := 0.12
+const JUMP_UP_ATTACK_GRACE := 0.07
+const JUMP_UP_ATTACK_MAX_RISE := 24.0
 const ATTACK_BUFFER := 0.11
 const SKILL_BUFFER := 0.10
 const SKILL_BUTTONS: Array[StringName] = [&"skill_1", &"skill_2", &"skill_3", &"ultimate"]
@@ -67,6 +70,13 @@ const DROP_THROUGH_SPEED := 240.0 * GAME_SCALE.JUMP_SPEED
 const GUARD_PARRY_WINDOW := 0.1
 const GUARD_HALF_ANGLE := deg_to_rad(70.0)
 const GUARD_RECOVERY := 0.26
+const GUARD_ROLL_DISTANCE := 125.0
+const GUARD_ROLL_TIME := 0.26 * GAME_SCALE.DASH_TIME
+const GUARD_SPOT_TIME := 0.24
+const GUARD_DODGE_INVULN_START := 0.03
+const GUARD_ROLL_INVULN_END := 0.16
+const GUARD_SPOT_INVULN_END := 0.15
+const GUARD_DODGE_COOLDOWN := 1.4
 const GUARD_DECAY_TIME := 5.0
 const GUARD_START_REDUCTION := 0.75
 const GUARD_MIN_REDUCTION := 0.30
@@ -229,6 +239,11 @@ var guard_duration := 0.0
 var guard_parry_timer := 0.0
 var guard_recovery_timer := 0.0
 var guard_recovery_waived := false
+var guard_dodge_timer := 0.0
+var guard_dodge_invuln_timer := 0.0
+var guard_dodge_cooldown_timer := 0.0
+var _guard_roll_dir := 0 # Zero for a spot dodge.
+var _pre_dodge_color := Color.WHITE
 var facing := 1
 var is_human := false
 var is_dummy := false
@@ -287,6 +302,8 @@ var spawn_points: Array[Vector2] = []
 var move_input := 0.0
 var coyote_timer := 0.0
 var jump_buffer_timer := 0.0
+var _jump_grace_timer := 0.0
+var _jump_grace_origin_y := 0.0
 var attack_buffer_timer := 0.0
 var _buffered_attack := &"basic_attack"
 var attack_lock_timer := 0.0
@@ -523,7 +540,7 @@ func apply_upgrade(card: Dictionary) -> void:
 ## A 50 ms lock ends on the third 60 Hz tick, including when subtraction
 ## leaves a tiny positive remainder. Use the same boundary for its buffer.
 func _tick_lock(remaining: float, delta: float) -> float:
-	return 0.0 if remaining <= delta + 0.000001 else remaining - delta
+	return 0.0 if remaining <= delta + TIMER_EPSILON else remaining - delta
 
 func _physics_process(delta: float) -> void:
 	if _shake_time > 0.0:
@@ -550,6 +567,7 @@ func _physics_process(delta: float) -> void:
 	control_slow_timer = maxf(control_slow_timer - delta, 0.0)
 	control_jump_slow_timer = maxf(control_jump_slow_timer - delta, 0.0)
 	guard_recovery_timer = _tick_lock(guard_recovery_timer, delta)
+	guard_dodge_cooldown_timer = _tick_lock(guard_dodge_cooldown_timer, delta)
 	_update_guard_state(delta)
 	down_tap_timer = maxf(down_tap_timer - delta, 0.0)
 	_update_drop_through(delta)
@@ -562,7 +580,10 @@ func _physics_process(delta: float) -> void:
 		_end_sprite_pose()
 	character_physics_process(delta)
 	hitstun_timer = _tick_lock(hitstun_timer, delta)
-	if hitstun_timer > 0.0:
+	var dodging := guard_dodge_timer > 0.0
+	if dodging:
+		_advance_guard_dodge(delta)
+	elif hitstun_timer > 0.0:
 		move_input = 0.0
 	elif is_dummy:
 		move_input = dummy_move
@@ -571,7 +592,10 @@ func _physics_process(delta: float) -> void:
 	else:
 		_read_ai_input(delta)
 	_try_buffered_attack(delta)
-	_apply_movement(delta)
+	if not dodging:
+		_apply_movement(delta)
+	if _jump_grace_timer > 0.0:
+		_jump_grace_timer = 0.0 if is_on_floor() else _tick_lock(_jump_grace_timer, delta)
 	_handle_landing_state()
 	# Spend dash time after moving so a dash started between ticks gets its first step.
 	if skill_dash_timer > 0.0:
@@ -599,7 +623,7 @@ func _update_match_timers(delta: float) -> void:
 		_update_gravity_stacks(delta)
 	if invulnerable_timer > 0.0:
 		invulnerable_timer = maxf(invulnerable_timer - delta, 0.0)
-		modulate.a = _visible_alpha() if invulnerable_timer <= 0.0 or int(invulnerable_timer * 12.0) % 2 == 0 else 0.45
+		_update_protection_alpha()
 	_update_card_states(delta)
 	_update_recovery(delta)
 
@@ -622,15 +646,21 @@ func set_concealed(value: bool) -> void:
 		return
 	AUDIO.sound(self, "bush_rustle")
 	concealed = value
-	modulate.a = _visible_alpha()
+	_update_protection_alpha()
 
 func _visible_alpha() -> float:
 	if not concealed:
 		return 1.0
 	return 0.55 if is_human else 0.18
 
+func _update_protection_alpha() -> void:
+	if guard_dodge_invuln_timer > 0.0:
+		modulate.a = 0.55 if _guard_roll_dir != 0 else 0.45
+	else:
+		modulate.a = _visible_alpha() if int(invulnerable_timer * 12.0) % 2 == 0 else 0.45
+
 func is_invulnerable() -> bool:
-	return invulnerable_timer > 0.0
+	return invulnerable_timer > 0.0 or guard_dodge_invuln_timer > 0.0
 
 func grant_protection(duration := RESPAWN_PROTECTION) -> void:
 	invulnerable_timer = maxf(invulnerable_timer, duration)
@@ -649,6 +679,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			try_air_dash()
 		return
 	if is_guarding:
+		# PadInput separates ordinary aiming from a deliberate stick flick.
+		if not event.is_echo() and not event.has_meta(&"pad_input"):
+			if event.is_action_pressed("move_left"):
+				try_guard_dodge(-1)
+			elif event.is_action_pressed("move_right"):
+				try_guard_dodge(1)
+			elif event.is_action_pressed("move_down"):
+				try_guard_dodge(0)
 		return
 	for button in SKILL_BUTTONS:
 		if event.is_action_pressed(button):
@@ -656,7 +694,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 	if hitstun_timer > 0.0 or guard_recovery_timer > 0.0:
 		return
-	if event.is_action_pressed("move_down") and not event.is_echo():
+	if event.is_action_pressed("shift_action"):
+		shift_action()
+		return
+	if event.is_action_pressed("move_down") and not event.is_echo() and guard_dodge_timer <= 0.0:
 		_handle_down_tap()
 	if event.is_action_pressed("basic_attack"):
 		_buffered_attack = &"basic_attack"
@@ -711,9 +752,9 @@ func _read_ai_input(delta: float) -> void:
 	ai_controller.update(self, delta)
 
 func _try_start_guard(fresh_press := true) -> void:
-	if is_guarding or hitstun_timer > 0.0 or not is_on_floor() or attack_lock_timer > 0.0 or guard_recovery_timer > 0.0:
+	if not is_on_floor() or not _can_start_attack():
 		return
-	if movement_freeze_timer > 0.0 or skill_dash_timer > 0.0 or action_locked_until_land:
+	if movement_freeze_timer > 0.0 or skill_dash_timer > 0.0:
 		return
 	is_guarding = true
 	guard_duration = 0.0
@@ -749,6 +790,72 @@ func _reset_guard_state() -> void:
 	_update_guard_visual()
 	if is_instance_valid(character_sprite) and character_sprite.animation == _get_sprite_animation_name(&"shield"):
 		_update_character_sprite()
+
+## Called on a fresh direction, never by polling held movement or on guard entry.
+func try_guard_dodge(direction: int) -> void:
+	if not is_human or is_defeated or not is_realm_active or not is_guarding or not is_on_floor():
+		return
+	if guard_dodge_cooldown_timer > 0.0 or hitstun_timer > 0.0 or attack_lock_timer > 0.0:
+		return
+	if direction != 0 and is_gravity_rooted():
+		return
+	_reset_guard_state()
+	_guard_roll_dir = direction
+	guard_dodge_timer = GUARD_ROLL_TIME if direction != 0 else GUARD_SPOT_TIME
+	guard_dodge_cooldown_timer = GUARD_DODGE_COOLDOWN
+	_begin_attack_lock(guard_dodge_timer)
+	move_input = 0.0
+	velocity = Vector2.ZERO
+	knockback_velocity = Vector2.ZERO
+	down_tap_timer = 0.0
+	if direction != 0:
+		facing = direction
+		_play_sprite_action(&"tumble" if _has_motion_row(&"tumble") else &"walk", guard_dodge_timer)
+	else:
+		_play_sprite_action(&"land" if _has_motion_row(&"land") else &"idle", guard_dodge_timer)
+
+func _advance_guard_dodge(delta: float) -> void:
+	var rolling := _guard_roll_dir != 0
+	if rolling and not is_gravity_rooted():
+		# Sweep the body against walls. Probe the floor at the next foot position
+		# so the last step on a thin platform cannot carry us over its edge.
+		var step := _guard_roll_dir * GUARD_ROLL_DISTANCE * minf(delta, guard_dodge_timer) / GUARD_ROLL_TIME
+		var feet := global_position + Vector2(step, 0)
+		var ray := PhysicsRayQueryParameters2D.create(feet + Vector2.UP * 4, feet + Vector2.DOWN * 4, WORLD_LAYER)
+		if not get_world_2d().direct_space_state.intersect_ray(ray).is_empty():
+			move_and_collide(Vector2(step, 0))
+	guard_dodge_timer = _tick_lock(guard_dodge_timer, delta)
+	var elapsed := (GUARD_ROLL_TIME if rolling else GUARD_SPOT_TIME) - guard_dodge_timer
+	var until := GUARD_ROLL_INVULN_END if rolling else GUARD_SPOT_INVULN_END
+	_set_guard_dodge_invuln(_tick_lock(until, elapsed) if elapsed + TIMER_EPSILON >= GUARD_DODGE_INVULN_START else 0.0)
+	if guard_dodge_timer <= 0.0 and rolling:
+		facing = -_guard_roll_dir
+		_guard_roll_dir = 0
+
+## Only the dodge owns the cyan tint. Preserve story colors and let concealment
+## and respawn protection take over alpha again when the window closes.
+func _set_guard_dodge_invuln(remaining: float) -> void:
+	var was_active := guard_dodge_invuln_timer > 0.0
+	guard_dodge_invuln_timer = remaining
+	if was_active == (remaining > 0.0):
+		return
+	if remaining > 0.0:
+		_pre_dodge_color = modulate
+		modulate *= Color(0.9, 1.2, 1.3)
+	else:
+		modulate = _pre_dodge_color
+	_update_protection_alpha()
+
+func _interrupt_guard_dodge() -> void:
+	if guard_dodge_timer <= 0.0:
+		return
+	guard_dodge_timer = 0.0
+	_set_guard_dodge_invuln(0.0)
+	_guard_roll_dir = 0
+	attack_lock_timer = 0.0
+	sprite_action_timer = 0.0
+	sprite_action = &""
+	_update_character_sprite()
 
 func _update_guard_state(delta: float) -> void:
 	if not is_guarding:
@@ -840,7 +947,7 @@ func drop_through_by_jump() -> bool:
 	return _drop_through(true)
 
 func _drop_through(with_jump: bool) -> bool:
-	if not is_on_floor() or is_defeated or hitstun_timer > 0.0:
+	if not is_on_floor() or is_defeated or hitstun_timer > 0.0 or guard_dodge_timer > 0.0:
 		return false
 	if movement_freeze_timer > 0.0 or skill_dash_timer > 0.0:
 		return false
@@ -940,6 +1047,8 @@ func _apply_movement(delta: float) -> void:
 			velocity.x = move_toward(velocity.x, 0.0, FRICTION * (ground_traction if is_on_floor() else 1.0) * delta)
 
 		if attack_lock_timer <= 0.0 and jump_buffer_timer > 0.0 and coyote_timer > 0.0:
+			_jump_grace_origin_y = global_position.y
+			_jump_grace_timer = JUMP_UP_ATTACK_GRACE
 			velocity.y = jump_velocity * (0.78 if control_jump_slow_timer > 0.0 else 1.0) * gravity_jump_scale()
 			_restart_jump_motion()
 			_spawn_jump_effect(false)
@@ -963,13 +1072,35 @@ func basic_attack() -> void:
 		return
 	var attack_dir := _get_attack_direction()
 	var attack_type := _get_basic_attack_type(attack_dir)
+	# W/Up also jumps. A near-simultaneous J belongs to the ground move, even
+	# on a coyote jump where there may no longer be a floor to snap onto.
+	var ground_up := is_human and not is_on_floor() and _jump_grace_timer > 0.0 \
+		and Input.is_action_pressed("move_up") and global_position.y >= _jump_grace_origin_y - JUMP_UP_ATTACK_MAX_RISE
+	if ground_up:
+		global_position.y = _jump_grace_origin_y
+		velocity.y = 0.0
+		_jump_grace_timer = 0.0
+		apply_floor_snap()
+		attack_type = "up"
 	var previous_serial := attack_serial
 	perform_basic_attack(attack_type, attack_dir)
 	AUDIO.basic(self, attack_type)
 	if attack_lock_timer > 0.0:
+		if ground_up:
+			current_attack_started_airborne = false
 		if current_attack_started_airborne and attack_serial != previous_serial:
 			_air_basic_serial = attack_serial
 		count_move("j")
+
+func shift_action() -> void:
+	if _can_start_attack() and can_use_shift_action():
+		perform_shift_action()
+
+func can_use_shift_action() -> bool:
+	return false
+
+func perform_shift_action() -> void:
+	pass
 
 func skill_one() -> void:
 	if _try_followup(&"skill_1") or not _can_start_attack():
@@ -1010,6 +1141,8 @@ func press_skill_three() -> void:
 		skill_three()
 
 func _try_followup(button: StringName) -> bool:
+	if guard_dodge_timer > 0.0:
+		return false
 	match button:
 		&"skill_1":
 			if not try_skill_one_followup():
@@ -1176,6 +1309,7 @@ func _spawn_jump_effect(air: bool) -> void:
 		EFFECT_STRIPS.spawn(get_parent(), effect, global_position, Vector2(facing, 1.0), false, 4, Color(1, 1, 1, _visible_alpha()))
 
 func _perform_air_jump() -> void:
+	_jump_grace_timer = 0.0
 	velocity.y = jump_velocity * 0.86 * (0.78 if control_jump_slow_timer > 0.0 else 1.0) * gravity_jump_scale()
 	_restart_jump_motion()
 	_spawn_jump_effect(true)
@@ -1192,7 +1326,7 @@ func character_on_respawn() -> void:
 
 ## End active moves and remove their objects without refilling resources.
 func character_cleanup() -> void:
-	pass
+	_reset_input_windows()
 
 func character_on_tagged_attack_landed(_hit_tag: String) -> void:
 	pass
@@ -1346,13 +1480,14 @@ func _can_start_attack() -> bool:
 	return attack_lock_timer <= 0.0 \
 		and hitstun_timer <= 0.0 \
 		and guard_recovery_timer <= 0.0 \
+		and guard_dodge_timer <= 0.0 \
 		and not is_guarding \
 		and not action_locked_until_land
 
 func _try_buffered_attack(delta: float) -> void:
 	if attack_buffer_timer <= 0.0 or not is_human:
 		return
-	if attack_buffer_timer + 0.000001 >= delta and _can_start_attack():
+	if attack_buffer_timer + TIMER_EPSILON >= delta and _can_start_attack():
 		attack_buffer_timer = 0.0
 		_press_attack(_buffered_attack)
 	else:
@@ -1406,8 +1541,10 @@ func _begin_attack_lock(duration: float, startup := 0.0) -> void:
 
 ## pose: frames of the attack row this move plays (first, last), or (-1, -1) for the whole row.
 ## Pass active time (e.g. a dash or a channel) separately from recovery.
-func _start_attack(startup: float, recovery: float, action: Callable, pose := Vector2i(-1, -1), move_row := &"", move_pose := Vector2i(-1, -1), active_time := 0.0) -> void:
-	startup = GAME_SCALE.tempo(startup)
+func _start_attack(startup: float, recovery: float, action: Callable, pose := Vector2i(-1, -1),
+		move_row := &"", move_pose := Vector2i(-1, -1), active_time := 0.0, scale_startup := true) -> void:
+	if scale_startup:
+		startup = GAME_SCALE.tempo(startup)
 	recovery = GAME_SCALE.tempo(recovery)
 	var duration := startup + active_time + recovery
 	_begin_attack_lock(duration, startup)
@@ -1448,6 +1585,13 @@ func cancel_pending_actions() -> void:
 	_air_basic_serial = -1
 	attack_buffer_timer = 0.0
 	_stop_guard(false)
+	_reset_input_windows()
+
+func _reset_input_windows() -> void:
+	_interrupt_guard_dodge()
+	guard_dodge_cooldown_timer = 0.0
+	_jump_grace_timer = 0.0
+	_jump_grace_origin_y = 0.0
 
 func _play_attack_windup() -> void:
 	var tween := create_tween()
@@ -1697,6 +1841,7 @@ func apply_incoming_hit(attacker: Node, damage: float, base_knockback: float, di
 	var hitstop_scale := _hitstop_scale_from(attacker)
 	if _finish_absorbed_hit(absorption, attacker, base_knockback, direction, final_damage):
 		return true
+	_interrupt_guard_dodge()
 	var danger := 1.0 + (1.0 - hp / max_hp) * LOW_HP_KNOCKBACK_BONUS
 	var final_knockback := base_knockback * danger * KNOCKBACK_SCALE / weight
 	final_knockback *= 1.0 - guard_reduction * GUARD_KNOCKBACK_REDUCTION_SCALE
@@ -1815,6 +1960,7 @@ func apply_forced_launch_hit(attacker: Node, damage: float, launch_velocity: Vec
 	var hitstop_scale := _hitstop_scale_from(attacker)
 	if _finish_absorbed_hit(absorption, attacker, launch_velocity.length(), direction, final_damage):
 		return true
+	_interrupt_guard_dodge()
 	var hit_direction := direction.normalized()
 	if hit_direction == Vector2.ZERO:
 		hit_direction = launch_velocity.normalized()
@@ -2495,6 +2641,7 @@ func _clear_realm_attacks() -> void:
 ## The ultimate and every skill ready at once; nothing else changes.
 func refill_cooldowns() -> void:
 	ultimate_cooldown_timer = 0.0
+	guard_dodge_cooldown_timer = 0.0
 	character_refill()
 	_update_visuals()
 

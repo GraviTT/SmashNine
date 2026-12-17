@@ -2,8 +2,8 @@ extends Node
 ## A gamepad for player one (quality track 3, 2026-11-26).
 ##
 ## Everything in the game that reads input takes either an action (the fighters, Main's polled
-## keys) or a key event (the menus, the story's screens and dialogue, practice mode). So a pad is
-## turned into those two here, and nothing else needs to know that a pad exists:
+## keys) or a key event (the menus, the story's screens and dialogue, practice mode). A flick
+## also requests a guard dodge without sending another movement press.
 ##  - in play, buttons, triggers and sticks press and release actions, each exactly once. An
 ##    analog stick sends a stream of values: a direction is pressed when it passes DEADZONE and
 ##    let go under RELEASE, so a stick that does not come back to zero presses nothing;
@@ -17,7 +17,8 @@ extends Node
 ##                       a little up only aims
 ##   A jump (with down held on a thin platform: through it)      X attack (J)
 ##   Y skill (K)     B skill (L)     RB third skill (U)     RT ultimate (I)
-##   LB guard (Space)     LT portal (Q)     right stick left / up / right: soul card 1 / 2 / 3
+##   LB guard (Space), then flick left/right to roll or down to spot dodge
+##   LT portal (Q)     right stick left / up / right: soul card 1 / 2 / 3
 ##   Start           practice mode's menu, the story's pause; in menus Enter (Main.pad_menu_key)
 ##   Back            as Start in play; in menus Esc
 
@@ -30,6 +31,9 @@ const RELEASE := 0.2
 ## The left stick this far up is a jump as well as an aim; under it, an aim alone.
 const JUMP_TILT := 0.75
 const JUMP_RELEASE := 0.6
+const DODGE_TILT := 0.65
+const DODGE_RELEASE := 0.35
+const DODGE_DIRECTIONS := {"left": -1, "right": 1, "down": 0}
 const TRIGGER_ON := 0.5
 const TRIGGER_OFF := 0.3
 ## A soul card is picked with a clear push of the right stick.
@@ -140,10 +144,13 @@ func _axis(axis: int, value: float) -> void:
 		JOY_AXIS_LEFT_X:
 			_tilt("stick", "left", -value, DEADZONE, RELEASE)
 			_tilt("stick", "right", value, DEADZONE, RELEASE)
+			_tilt("dodge", "left", -value, DODGE_TILT, DODGE_RELEASE)
+			_tilt("dodge", "right", value, DODGE_TILT, DODGE_RELEASE)
 		JOY_AXIS_LEFT_Y:
 			_tilt("stick", "up", -value, DEADZONE, RELEASE)
 			_tilt("stick", "down", value, DEADZONE, RELEASE)
 			_tilt("jump", "up", -value, JUMP_TILT, JUMP_RELEASE)
+			_tilt("dodge", "down", value, DODGE_TILT, DODGE_RELEASE)
 		JOY_AXIS_RIGHT_X:
 			_tilt("cards", "left", -value, CARD_TILT, CARD_RELEASE)
 			_tilt("cards", "right", value, CARD_TILT, CARD_RELEASE)
@@ -176,6 +183,11 @@ func _direction(source: String, direction: String, down: bool) -> void:
 					_set_action("jump", source, down)
 			elif down:
 				_tap_key(int(ARROWS[direction]))
+		"dodge":
+			# A flick is an edge, not a second movement press. Track it through
+			# menus, but never replay it when play resumes with the stick held.
+			if _context == "play" and down:
+				get_tree().call_group(&"players", &"try_guard_dodge", DODGE_DIRECTIONS[direction])
 		"jump":
 			if _context == "play":
 				_set_action("jump", "stick", down)
